@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 511" fill="none">
+  <defs>
+    <clipPath id="face-left">
+      <rect x="0" y="0" width="198" height="511" />
+    </clipPath>
+  </defs>
+
+  <!-- Headband knot tails -->
+  <path
+    d="M352 142 C340 100 365 65 412 45 C436 82 441 118 424 152 Z"
+    fill="#383838"
+  />
+  <path
+    d="M424 152 C464 148 494 174 510 215 C468 242 426 244 388 214 Z"
+    fill="#383838"
+  />
+
+  <!-- Ninja hood (right half darker, left half lighter) -->
+  <circle cx="198" cy="267.5" r="198.5" fill="#383838" />
+  <path d="M198 69 A198.5 198.5 0 0 0 198 466 Z" fill="#474747" />
+
+  <!-- Face opening (right half darker, left half lighter) -->
+  <rect x="62" y="206" width="268" height="120" rx="60" fill="#f2d1a5" />
+  <rect
+    x="62"
+    y="206"
+    width="268"
+    height="120"
+    rx="60"
+    fill="#ffe4c2"
+    clip-path="url(#face-left)"
+  />
+
+  <!-- Eyes -->
+  <rect
+    x="116.5"
+    y="252"
+    width="57"
+    height="28"
+    transform="rotate(29.5 145 266)"
+    fill="#2c2c2c"
+  />
+  <rect
+    x="221.5"
+    y="252"
+    width="57"
+    height="28"
+    transform="rotate(-29.5 250 266)"
+    fill="#2c2c2c"
+  />
+</svg>
