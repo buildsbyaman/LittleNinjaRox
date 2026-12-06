@@ -1127,26 +1127,53 @@ mark {
     gap: 12px;
   }
   .site-header .navigation {
-    display: none;
+    display: flex;
     position: absolute;
-    top: calc(100% - 8px);
+    top: calc(100% + 4px);
     inset-inline: var(--header-side-gap);
-    max-height: calc(100dvh - var(--header-height));
+    max-height: calc(100dvh - var(--header-height) - 16px);
     overflow-y: auto;
     background: var(--paper);
     border: 1px solid var(--line);
     border-radius: 20px;
-    padding: 12px;
+    padding: 10px;
     align-items: stretch;
     flex-direction: column;
+    box-shadow: 0 18px 40px rgb(0 0 0 / 16%);
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transform: translateY(-10px) scale(0.98);
+    transform-origin: top center;
+    transition:
+      opacity 240ms cubic-bezier(0.22, 1, 0.36, 1),
+      transform 260ms cubic-bezier(0.22, 1, 0.36, 1),
+      visibility 0s linear 260ms;
   }
   .site-header .navigation.is-open {
-    display: flex;
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transform: translateY(0) scale(1);
+    transition:
+      opacity 240ms cubic-bezier(0.22, 1, 0.36, 1),
+      transform 260ms cubic-bezier(0.22, 1, 0.36, 1),
+      visibility 0s linear 0s;
   }
   .site-header .navigation a {
     font-size: 15px;
     padding: 14px;
     color: var(--ink);
+    opacity: 0;
+    transform: translateY(-4px);
+    transition:
+      background-color 180ms ease,
+      opacity 220ms ease,
+      transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .site-header .navigation.is-open a {
+    opacity: 1;
+    transform: translateY(0);
   }
   .site-header .navigation a:hover {
     background: rgb(8 8 8 / 6%);
@@ -1163,43 +1190,57 @@ mark {
     width: 44px;
     height: 44px;
     border-radius: 50%;
+    cursor: pointer;
+    transition: transform 180ms ease, background-color 180ms ease;
+  }
+  .site-header .mobile-menu:active {
+    transform: scale(0.94);
   }
 }
 @media (max-width: 700px) {
   .site-shell {
     --shell-margin: 0px;
     --shell-padding: 12px;
-    --header-top-gap: 12px;
-    --header-side-gap: 20px;
+    --header-top-gap: 8px;
+    --header-side-gap: 12px;
+    --header-height: 60px;
     border-radius: 0;
   }
+  .site-header .brand {
+    padding: 2px 0;
+  }
   .hero {
+    height: calc(100svh - var(--shell-padding));
+    min-height: 540px;
     background-position: 62% center;
+    border-radius: 0 0 20px 20px;
   }
   .brand {
-    font-size: 24px;
+    font-size: 22px;
   }
   .brand-mark {
     width: 28px;
     height: 28px;
   }
   .hero-content {
-    left: 22px;
-    right: 22px;
-    bottom: 30px;
+    left: 16px;
+    right: 16px;
+    bottom: 18px;
     width: auto;
     max-width: none;
+    padding: 20px;
+    border-radius: 20px;
   }
   .hero h1 {
-    font-size: clamp(40px, 10vw, 58px);
+    font-size: clamp(32px, 8.5vw, 46px);
   }
   .hero h1 br {
     display: none;
   }
   .hero-content p {
-    margin: 25px 0 30px;
+    margin: 16px 0 22px;
     font-size: 15px;
-    max-width: 320px;
+    max-width: none;
   }
   .hero-note {
     display: none;
@@ -1208,7 +1249,7 @@ mark {
     display: none;
   }
   .section-pad {
-    padding: 75px 10px;
+    padding: 56px 10px;
   }
   .intro {
     display: flex;
@@ -1251,8 +1292,8 @@ mark {
     gap: 35px;
   }
   .training-left h2 {
-    font-size: 44px;
-    margin: 35px 0;
+    font-size: clamp(34px, 8.5vw, 44px);
+    margin: 28px 0;
   }
   .refer-card {
     padding: 23px;
@@ -1295,12 +1336,17 @@ mark {
   }
   .facilities h2,
   .team h2 {
-    font-size: 42px;
+    font-size: clamp(34px, 8.5vw, 42px);
     text-align: left;
   }
+  .facility-rail {
+    scroll-snap-type: x mandatory;
+    -webkit-overflow-scrolling: touch;
+  }
   .facility-card {
-    flex-basis: 82%;
-    height: 400px;
+    flex-basis: 84%;
+    height: 390px;
+    scroll-snap-align: start;
   }
   .facilities-bottom {
     margin-top: 30px;
@@ -1316,29 +1362,29 @@ mark {
   }
   .experience > h2,
   .reviews-header h2 {
-    font-size: 44px;
+    font-size: clamp(34px, 8.5vw, 44px);
   }
   .experience > h2 {
-    margin-bottom: 30px;
+    margin-bottom: 28px;
   }
   .experience-grid {
     grid-template-columns: 1fr;
   }
   .experience-main {
-    height: 400px;
+    height: 360px;
   }
   .experience-overlay {
-    padding: 25px;
+    padding: 22px;
   }
   .experience-overlay h3 {
-    font-size: 50px;
+    font-size: clamp(34px, 9vw, 48px);
   }
   .experience-main > .circle,
   .plan > .circle {
-    width: 65px;
-    height: 65px;
-    right: 22px;
-    bottom: 22px;
+    width: 56px;
+    height: 56px;
+    right: 20px;
+    bottom: 20px;
   }
   .experience-small {
     gap: 12px;
@@ -1374,11 +1420,12 @@ mark {
     justify-content: flex-start;
   }
   .reviews-marquee {
-    margin-inline: -10px;
+    margin-inline: -22px;
   }
   .review-card {
-    flex-basis: 300px;
-    padding: 24px;
+    flex-basis: 285px;
+    padding: 22px;
+    gap: 20px;
     border-radius: 24px;
   }
   .review-quote {
@@ -1409,20 +1456,21 @@ mark {
     padding: 0 10px;
   }
   .footer {
-    padding: 45px 24px 25px;
+    padding: 40px 20px 24px;
+    border-radius: 24px;
   }
   .footer-main {
-    grid-template-columns: 1fr 1fr;
-    gap: 40px 20px;
-    padding-bottom: 70px;
+    grid-template-columns: 1fr;
+    gap: 32px;
+    padding-bottom: 48px;
   }
   .footer-brand {
     grid-column: 1/-1;
     grid-row: auto;
   }
   .footer-brand h2 {
-    margin-top: 35px;
-    font-size: 27px;
+    margin-top: 24px;
+    font-size: 24px;
   }
   .footer h3 {
     font-size: 21px;
@@ -1442,6 +1490,17 @@ mark {
   }
   .intro-caption {
     font-size: 22px;
+  }
+}
+@media (max-width: 520px) {
+  .experience-small {
+    grid-template-columns: 1fr;
+  }
+  .stat-card {
+    min-height: 210px;
+  }
+  .detail-card {
+    min-height: 220px;
   }
 }
 @media (max-height: 650px) {

@@ -118,9 +118,8 @@ function Hero() {
           Confidence Camps for Kids
         </h1>
         <p>
-          Fun-filled sports, obstacle challenges and outdoor team adventures for
-          ages 4–14 —
-          <br className="desktop-only" /> building fitness, resilience and
+          Fun sports, obstacle challenges and outdoor team adventures
+          <br className="desktop-only" /> that build fitness, resilience and
           real-world confidence.
         </p>
         <ArrowButton href="#training" light>
@@ -521,8 +520,8 @@ function Footer() {
         <div className="footer-brand">
           <Brand />
           <h2>
-            <mark>Move, Play,</mark> Explore —<br /> Grow into{" "}
-            <mark>confident kids</mark>
+            <mark>Move, Play,</mark> Explore.
+            <br /> Grow into <mark>confident kids</mark>
             <br /> one joyful step at a time
           </h2>
         </div>
