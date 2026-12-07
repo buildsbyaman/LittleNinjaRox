@@ -34,6 +34,13 @@ export function Introduction() {
           Welcome to LittleNinjaRox, where every child can grow stronger and
           more confident through joyful movement.
         </h2>
+        <p className="parent-portal-overview">
+          Anyone can browse our programs without an account. Parents and guardians
+          can choose to sign in with Google to view their child’s linked event
+          registrations, payment status, and race details in the parent dashboard.
+          <br />
+          <a href="/privacy-policy">How we use your Google sign-in information</a>
+        </p>
         <ArrowButton href="#reviews">See parent reviews</ArrowButton>
       </div>
       <div className="intro-side">

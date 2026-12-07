@@ -7,6 +7,7 @@ const title = `${homeTitle} · ${siteName}`;
 const preview = { url: "/tennis-hero-kids.png", alt: "A child playing tennis outdoors" };
 
 export const metadata: Metadata = {
+  title: { absolute: siteName },
   alternates: { canonical },
   openGraph: {
     type: "website",
