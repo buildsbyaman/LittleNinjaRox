@@ -5,7 +5,7 @@ import { decodeSession, SESSION_COOKIE } from "@/lib/auth-session";
 import { parentRegistrations } from "@/lib/parent-registrations";
 import "./dashboard.css";
 
-export const metadata = { title: "Parent dashboard · LittleNinjaRox", robots: { index: false, follow: false } };
+export const metadata = { title: "Parent dashboard", robots: { index: false, follow: false } };
 
 async function logout() {
   "use server";

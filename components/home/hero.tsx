@@ -9,9 +9,8 @@ export function Hero() {
           Confidence Camps for Kids
         </h1>
         <p>
-          Fun sports, obstacle challenges and outdoor team adventures
-          <br className="desktop-only" /> that build fitness, resilience and
-          real-world confidence.
+          LittleNinjaRox runs outdoor fitness and adventure camps for kids,
+          with sports, obstacle courses and team games that build confidence.
         </p>
         <ArrowButton href="#training" light>
           Explore activities

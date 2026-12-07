@@ -1,5 +1,6 @@
 "use client";
 
+import Script from "next/script";
 import { useCallback, useEffect, useState } from "react";
 import { UserRound, LoaderCircle, X } from "lucide-react";
 
@@ -56,33 +57,23 @@ export function SignInPrompt() {
   useEffect(() => {
     let active = true;
     const controller = new AbortController();
-    let timer: number;
-    const minimumHold = new Promise<void>((resolve) => {
-      timer = window.setTimeout(resolve, 2000);
-    });
-    const session = fetch("/api/auth/me", { cache: "no-store", signal: controller.signal })
+    fetch("/api/auth/me", { cache: "no-store", signal: controller.signal })
       .then(async (response) => {
         if (!response.ok) throw new Error("Could not restore the saved sign-in.");
         return (await response.json()) as { user: SignedInUser | null };
-      });
-    Promise.allSettled([session, minimumHold]).then(([result]) => {
-        if (!active) return;
-        setCheckingSession(false);
-        if (result.status === "rejected") {
-          setError("Your saved sign-in could not be loaded. Try refreshing this page.");
-          return;
-        }
-        const currentUser = result.value.user;
-        setUser(currentUser);
-        const hero = document.querySelector(".hero");
-        if (currentUser === null && (!hero || hero.getBoundingClientRect().bottom > 0)) {
-          setCollapsed(false);
-        }
+      })
+      .then(({ user }) => {
+        if (active) setUser(user);
+      })
+      .catch(() => {
+        if (active) setError("Your saved sign-in could not be loaded. Try refreshing this page.");
+      })
+      .finally(() => {
+        if (active) setCheckingSession(false);
       });
     return () => {
-      window.clearTimeout(timer);
-      controller.abort();
       active = false;
+      controller.abort();
     };
   }, []);
 
@@ -112,10 +103,9 @@ export function SignInPrompt() {
   }, []);
 
   useEffect(() => {
-    if (user) return;
+    if (user || collapsed || checkingSession) return;
     const clientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
     if (!clientId) {
-      setReady(true);
       setError("Google sign-in needs a Google client ID. Add NEXT_PUBLIC_GOOGLE_CLIENT_ID to your app environment.");
       return;
     }
@@ -128,7 +118,6 @@ export function SignInPrompt() {
         window.google.accounts.id.initialize({ client_id: clientId, callback: (response) => void handleCredential(response.credential) });
       } catch {
         setError(`This site origin is not authorized for Google sign-in. Add ${window.location.origin} to Authorized JavaScript origins for this OAuth client in Google Cloud Console.`);
-        setReady(true);
         return true;
       }
       setReady(true);
@@ -150,7 +139,7 @@ export function SignInPrompt() {
     return () => {
       active = false;
     };
-  }, [handleCredential, user]);
+  }, [handleCredential, user, collapsed, checkingSession]);
 
   async function signOut() {
     setLoading(true);
@@ -168,6 +157,9 @@ export function SignInPrompt() {
 
   return (
     <aside className={`signin-prompt${collapsed ? " is-collapsed" : ""}`} aria-label="Google account sign-in">
+      {!collapsed && !user && !checkingSession && process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID && (
+        <Script src="https://accounts.google.com/gsi/client" strategy="afterInteractive" />
+      )}
       <button className="signin-collapse" type="button" aria-expanded={!collapsed} aria-controls="signin-panel" aria-label={collapsed ? "Open sign-in" : "Close sign-in"} onClick={() => setCollapsed(!collapsed)}>
         {collapsed ? <UserRound size={16} /> : <X size={16} />}
       </button>
@@ -193,7 +185,7 @@ export function SignInPrompt() {
           <button
             className="signin-google-button"
             type="button"
-            disabled={!ready || loading}
+            disabled={checkingSession || !ready || loading}
             onClick={() => {
               setError("");
               window.google?.accounts.id.prompt();
@@ -202,6 +194,7 @@ export function SignInPrompt() {
             {loading ? <LoaderCircle size={17} className="animate-spin" /> : <GoogleMark />}
             {loading ? "Signing in…" : ready ? "Sign in with Google" : "Loading…"}
           </button>
+          <a className="signin-privacy-link" href="/privacy-policy">Privacy policy</a>
           {error && <p className="signin-prompt-error" role="status">{error}</p>}
         </>
       )}

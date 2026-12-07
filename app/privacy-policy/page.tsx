@@ -1,27 +1,27 @@
 import type { Metadata } from "next";
 import { PolicyPage } from "@/app/policy-pages";
+import { publicPages } from "@/lib/site-seo";
 
 export const metadata: Metadata = {
-  title: "Privacy Policy · LittleNinjaRox",
-  description: "How LittleNinjaRox handles information shared by parents and families.",
+  title: publicPages.privacy.label,
+  description: publicPages.privacy.description,
+  alternates: { canonical: publicPages.privacy.path },
 };
 
 export default function PrivacyPolicyPage() {
   return (
     <PolicyPage title="Privacy policy" updated="December 7, 2026">
-      <p>LittleNinjaRox respects the privacy of children and their parents or guardians. This policy explains what information may be collected when you contact us, register a child, or sign in with Google.</p>
-      <h2>Information you share</h2>
-      <p>Depending on how you use our services, we may receive a parent or guardian’s name, email address and phone number, a child’s name and program details, and information you choose to provide about health, accessibility, or participation needs.</p>
-      <h2>Google sign-in</h2>
-      <p>If you choose Google sign-in, we receive basic account information such as your name, email address, and profile picture so we can identify your parent account. We use your email to connect registrations submitted with the same guardian email address.</p>
-      <h2>How information is used</h2>
-      <p>We use information to manage registrations, communicate with parents, support safe and appropriate participation, provide program updates, and maintain account security.</p>
-      <h2>Sharing and storage</h2>
-      <p>We do not sell personal information. Information may be processed by service providers that help us operate the website, authenticate accounts, or manage program records. We limit access to people who need it to provide these services.</p>
-      <h2>Children’s information</h2>
-      <p>Children’s details should be submitted by a parent or legal guardian. Parents and guardians can contact the LittleNinjaRox team to ask about access, correction, or deletion of information they provided.</p>
-      <h2>Cookies and security</h2>
-      <p>When you sign in, we use a secure session cookie to keep you logged in. We use reasonable safeguards to protect account and registration information, though no online service can guarantee absolute security.</p>
+      <p>LittleNinjaRox provides outdoor fitness and adventure programs for children. Anyone can browse the public website without an account. This policy explains how we handle Google sign-in data and registration information in the parent dashboard.</p>
+      <h2>Google account data we access</h2>
+      <p>When a parent or guardian chooses Sign in with Google, Google sends an identity token to LittleNinjaRox. Our server sends the token to Google to verify it. We use the Google account identifier, verified email address, display name, and profile picture URL when available. The app does not request access to Gmail, Google Drive, contacts, calendars, or photos stored in Google Photos.</p>
+      <h2>How we use Google account data</h2>
+      <p>We use the account identifier to recognize returning parents and the verified email address to find eligible registrations that were recorded with the same guardian email. Your name and profile picture help you recognize the account you signed in with. We use Google APIs for parent sign-in and identity verification only. The app does not use Google data for advertising, sell it, or use it to generate imagery or train AI models.</p>
+      <h2>Child and guardian registration information</h2>
+      <p>Linked registration records may include a child’s name, birth date, school, activity category, race details, and participation or consent information. They may also include guardian contact details, payment references and status, or health notes a guardian provided. The parent dashboard uses these records to show a signed-in parent their authorized registrations. Google sign-in does not collect these registration details or send them to Google.</p>
+      <h2>Storage and sharing</h2>
+      <p>After verification, the website stores your basic Google profile and session expiry in a signed cookie in your browser. The server uses the verified account identifier and email in database lookups for existing registrations. The sign-in flow does not save the Google identity token or create a new registration record. Google processes the token for verification, and our website host and database provider process information as needed to operate these features. Registration records are not public.</p>
+      <h2>Retention and deletion</h2>
+      <p>The session cookie expires after 14 days. Signing out or clearing your site cookies removes it from that browser. Existing program registrations are stored separately and are kept as needed to manage the program, respond to requests, or meet recordkeeping obligations. To request access, correction, or deletion of your or your child’s information, contact the LittleNinjaRox team using the contact details in your program or registration confirmation. Include your registration reference if available so we can find the appropriate record and verify your request.</p>
       <h2>Changes to this policy</h2>
       <p>We may update this policy as our services change. The date at the top of this page shows when it was last revised.</p>
     </PolicyPage>

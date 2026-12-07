@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import { PolicyPage } from "@/app/policy-pages";
+import { publicPages } from "@/lib/site-seo";
 
 export const metadata: Metadata = {
-  title: "Terms of Service · LittleNinjaRox",
-  description: "Terms for using LittleNinjaRox programs and online services.",
+  title: publicPages.terms.label,
+  description: publicPages.terms.description,
+  alternates: { canonical: publicPages.terms.path },
 };
 
 export default function TermsOfServicePage() {

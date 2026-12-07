@@ -1752,6 +1752,23 @@ mark {
   .hero { padding-bottom: calc(9rem + var(--hero-panel-inset)); }
 }
 
+.parent-portal-overview {
+  max-width: 48ch;
+  margin-bottom: 20px;
+  line-height: 1.6;
+}
+
+.parent-portal-overview a,
+.signin-privacy-link {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.signin-privacy-link {
+  grid-column: 1 / -1;
+  font-size: 12px;
+}
+
 .policy-title h1 {
   font-size: clamp(32px, 5vw, 52px);
 }
