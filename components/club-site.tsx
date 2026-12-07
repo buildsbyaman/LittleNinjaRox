@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { SignInPrompt } from "@/components/sign-in-prompt";
 import {
   ArrowRight,
   ArrowUpRight,
@@ -582,6 +583,7 @@ export function ClubSite() {
       <ReviewsSection />
       <span className="section-anchor" id="contact" />
       <Footer />
+      <SignInPrompt />
     </main>
   );
 }
