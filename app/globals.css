@@ -1752,13 +1752,15 @@ mark {
   .hero { padding-bottom: calc(9rem + var(--hero-panel-inset)); }
 }
 
-.parent-portal-overview {
-  max-width: 48ch;
-  margin-bottom: 20px;
-  line-height: 1.6;
+.hero-content .hero-parent-access {
+  max-width: 52ch;
+  margin-top: 0;
+  margin-bottom: 18px;
+  font-size: 14px;
+  line-height: 1.5;
 }
 
-.parent-portal-overview a,
+.hero-parent-access a,
 .signin-privacy-link {
   text-decoration: underline;
   text-underline-offset: 3px;
