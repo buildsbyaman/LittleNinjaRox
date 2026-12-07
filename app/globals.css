@@ -1212,6 +1212,22 @@ mark {
   font-size: 14px;
   gap: 20px;
 }
+.footer-legal {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 18px;
+}
+.footer-legal a {
+  color: #333 !important;
+  text-decoration: underline;
+  text-decoration-color: #aaa;
+  text-underline-offset: 3px;
+}
+.footer-legal a:hover {
+  color: var(--green) !important;
+}
 .hero-content h1,
 .hero-content p,
 .hero-content .pill-button {
@@ -1687,6 +1703,10 @@ mark {
     font-size: 12px;
     flex-direction: column;
   }
+  .footer-legal {
+    justify-content: flex-start;
+    gap: 12px 16px;
+  }
   .intro-caption {
     font-size: 22px;
   }
@@ -1730,4 +1750,55 @@ mark {
   .hero { display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-end; gap: 12px; height: auto; min-height: calc(100svh - var(--shell-padding)); padding-top: var(--header-height); }
   .hero-content { position: relative; inset: auto; margin-inline: var(--hero-panel-inset); max-width: calc(100% - 2 * var(--hero-panel-inset)); }
   .hero { padding-bottom: calc(9rem + var(--hero-panel-inset)); }
+}
+
+.policy-title h1 {
+  font-size: clamp(32px, 5vw, 52px);
+}
+
+.policy-title p {
+  margin: 8px 0 0;
+  color: #555;
+  font-size: 14px;
+}
+
+.policy-title {
+  margin-bottom: 24px;
+}
+
+.policy-card {
+  max-width: 900px;
+  margin: calc(var(--header-height) + clamp(20px, 4vw, 48px)) auto clamp(24px, 5vw, 64px);
+  padding: clamp(24px, 5vw, 60px);
+  border-radius: var(--hero-radius);
+  background: var(--white);
+}
+
+.policy-content h2 {
+  margin: 28px 0 10px;
+  font-size: 22px;
+}
+
+.policy-content p,
+.policy-contact {
+  color: #4e4e4e;
+  line-height: 1.7;
+}
+
+.policy-contact {
+  margin-top: 28px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .site-shell > :is(.hero, .policy-card) {
+    animation: page-content-in 240ms ease-out both;
+  }
+
+  @keyframes page-content-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
 }
