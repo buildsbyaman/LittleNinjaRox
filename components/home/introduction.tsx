@@ -2,7 +2,7 @@ import { ArrowUpRight } from "lucide-react";
 import { ArrowButton } from "@/components/site/arrow-button";
 import { PhotoCrop } from "@/components/site/photo-crop";
 
-const introImage = "/intro-track.png";
+const introImage = "/intro-track.webp";
 
 export function Introduction() {
   return (
@@ -46,7 +46,7 @@ export function Introduction() {
       <div className="intro-side">
         <div className="intro-side-photo">
           <PhotoCrop
-            image="/intro-field-track.png"
+            image="/intro-field-track.webp"
             className="intro-balls"
             label="Green sports field meeting a curved running track"
           />

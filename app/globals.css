@@ -238,7 +238,7 @@ a:focus-visible {
   color: var(--white);
   background:
     linear-gradient(0deg, rgba(0, 0, 0, 0.38), transparent 55%),
-    url("/tennis-hero-kids.png") center 55% / cover;
+    url("/tennis-hero-kids.webp") center 55% / cover;
 }
 .site-header {
   position: fixed;

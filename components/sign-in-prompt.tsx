@@ -194,7 +194,6 @@ export function SignInPrompt() {
             {loading ? <LoaderCircle size={17} className="animate-spin" /> : <GoogleMark />}
             {loading ? "Signing in…" : ready ? "Sign in with Google" : "Loading…"}
           </button>
-          <a className="signin-privacy-link" href="/privacy-policy">Privacy policy</a>
           {error && <p className="signin-prompt-error" role="status">{error}</p>}
         </>
       )}

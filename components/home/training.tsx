@@ -5,7 +5,7 @@ import { Share2 } from "lucide-react";
 import { ArrowButton } from "@/components/site/arrow-button";
 import { PhotoCrop } from "@/components/site/photo-crop";
 
-const trainingImage = "/training-child.png";
+const trainingImage = "/training-child.webp";
 
 const slides = [
   {

@@ -1,7 +1,7 @@
 .parent-page {max-width:1100px;margin:auto;padding:20px clamp(16px,4vw,48px) 72px;color:var(--ink)}
 .parent-page header,.parent-title {display:flex;align-items:center;justify-content:space-between;gap:16px}
 .parent-page header button,.parent-title span,.parent-page small {background:white;border:1px solid var(--line);border-radius:100px;padding:8px 14px;font-size:14px}
-.parent-banner {margin:24px 0 40px;padding:clamp(24px,5vw,64px);border-radius:24px;background:linear-gradient(90deg,#112822ec,#11282280),url('/intro-field-track.png') center/cover;color:white}
+.parent-banner {margin:24px 0 40px;padding:clamp(24px,5vw,64px);border-radius:24px;background:linear-gradient(90deg,#112822ec,#11282280),url('/intro-field-track.webp') center/cover;color:white}
 .parent-banner h1 {font-size:clamp(36px,6vw,68px);margin:12px 0;overflow-wrap:anywhere}
 .parent-page h2 {display:flex;align-items:center;gap:12px;font-size:32px}
 .parent-page article {margin-top:16px;background:#fff;padding:clamp(20px,4vw,36px);border-radius:24px;overflow-wrap:anywhere}

@@ -6,25 +6,25 @@ const facilities = [
     label: "Football fun",
     title: "Build coordination with every pass, run and goal",
     className: "facility-one",
-    image: "/activity-football.png",
+    image: "/activity-football.webp",
   },
   {
     label: "Cricket skills",
     title: "Try new skills together and cheer each other on",
     className: "facility-two",
-    image: "/activity-cricket.png",
+    image: "/activity-cricket.webp",
   },
   {
     label: "Running & movement",
     title: "Find your stride and enjoy the feeling of moving",
     className: "facility-three",
-    image: "/activity-running.png",
+    image: "/activity-running.webp",
   },
   {
     label: "Tennis play",
     title: "Discover the joy of learning a new game",
     className: "facility-four",
-    image: "/activity-tennis.png",
+    image: "/activity-tennis.webp",
   },
 ];
 export function Facilities() {

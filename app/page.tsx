@@ -4,7 +4,7 @@ import { homeDescription, homeTitle, siteName, siteUrl } from "@/lib/site-seo";
 
 const canonical = siteUrl("/");
 const title = `${homeTitle} · ${siteName}`;
-const preview = { url: "/tennis-hero-kids.png", alt: "A child playing tennis outdoors" };
+const preview = { url: "/tennis-hero-kids.webp", alt: "A child playing tennis outdoors" };
 
 export const metadata: Metadata = {
   title: { absolute: siteName },
@@ -33,7 +33,7 @@ const structuredData = {
       "@id": siteUrl("/#organization"),
       name: siteName,
       url: canonical,
-      logo: siteUrl("/logo.png"),
+      logo: siteUrl("/logo.webp"),
       description: homeDescription,
     },
     {

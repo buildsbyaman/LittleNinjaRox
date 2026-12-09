@@ -11,7 +11,7 @@ export function Experience() {
       <div className="experience-grid">
         <div className="experience-main">
           <img
-            src="/experience-court.png"
+            src="/experience-court.webp"
             alt="Empty badminton court markings in angled sunlight"
           />
           <div className="experience-overlay">
@@ -44,7 +44,7 @@ export function Experience() {
           </div>
           <div className="detail-card">
             <PhotoCrop
-              image="/experience-field.png"
+              image="/experience-field.webp"
               className="facility-four"
               label="White field markings curving across green grass"
             />
