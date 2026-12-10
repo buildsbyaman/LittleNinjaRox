@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { notify } from "@/components/action-toast";
 import { Share2 } from "lucide-react";
 import { ArrowButton } from "@/components/site/arrow-button";
 import { PhotoCrop } from "@/components/site/photo-crop";
@@ -34,12 +35,12 @@ export function Training() {
     if (navigator.share) {
       navigator
         .share({ title: "LittleNinjaRox", url: window.location.href })
-        .catch(() => {});
+        .then(() => notify("Page shared successfully.")).catch(() => {});
     } else if (navigator.clipboard) {
       navigator.clipboard
         .writeText(window.location.href)
-        .then(() => setCopied(true))
-        .catch(() => setCopied(false));
+        .then(() => { setCopied(true); notify("Link copied to clipboard."); })
+        .catch(() => { setCopied(false); notify("Could not copy the link.", "error"); });
     }
   }
   return (

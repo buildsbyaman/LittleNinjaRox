@@ -1,6 +1,9 @@
-.parent-page {max-width:1100px;margin:auto;padding:20px clamp(16px,4vw,48px) 72px;color:var(--ink)}
-.parent-page header,.parent-title {display:flex;align-items:center;justify-content:space-between;gap:16px}
-.parent-page header button,.parent-title span,.parent-page small {background:white;border:1px solid var(--line);border-radius:100px;padding:8px 14px;font-size:14px}
+.parent-page {max-width:1672px;margin:auto;padding:110px clamp(16px,4vw,48px) 72px;color:var(--ink)}
+.parent-page .site-header {color:var(--white)}
+.parent-title span,.parent-page small {background:white;border:1px solid var(--line);border-radius:100px;padding:8px 14px;font-size:14px}
+.parent-page .header-signout button {border:1px solid rgb(255 160 150 / 55%);border-radius:100px;padding:9px 16px;background:rgb(153 38 32 / 28%);color:#fff;font-size:13px;font-weight:500;letter-spacing:-.01em;line-height:1.2;backdrop-filter:blur(12px);transition:background-color 180ms ease,border-color 180ms ease,transform 180ms ease}
+.parent-page .header-signout button:hover {background:rgb(173 45 38 / 48%);border-color:rgb(255 180 170 / 75%);transform:translateY(-1px)}
+.parent-title {display:flex;align-items:center;justify-content:space-between;gap:16px}
 .parent-banner {margin:24px 0 40px;padding:clamp(24px,5vw,64px);border-radius:24px;background:linear-gradient(90deg,#112822ec,#11282280),url('/intro-field-track.webp') center/cover;color:white}
 .parent-banner h1 {font-size:clamp(36px,6vw,68px);margin:12px 0;overflow-wrap:anywhere}
 .parent-page h2 {display:flex;align-items:center;gap:12px;font-size:32px}
@@ -14,3 +17,39 @@
 .parent-page details {border-top:1px solid var(--line)}
 .parent-page summary {padding:16px 0;cursor:pointer;font-weight:600}
 .parent-page article a {display:inline-flex;align-items:center;margin-top:12px;text-decoration:underline}
+.dashboard-section { margin-top: 0; }
+.dashboard-tabs { display: flex; gap: 8px; overflow-x: auto; padding: 6px; margin-bottom: 18px; border: 1px solid #e4e2df; border-radius: 100px; background: rgb(255 255 255 / 72%); scrollbar-width: none; }
+.dashboard-tabs::-webkit-scrollbar { display: none; }
+.dashboard-tabs button { display: inline-flex; align-items: center; justify-content: center; gap: 9px; flex: 1 0 auto; min-height: 46px; padding: 0 20px; border: 0; border-radius: 100px; background: transparent; color: #626762; font-size: 15px; font-weight: 500; white-space: nowrap; transition: background-color 180ms ease, color 180ms ease, box-shadow 180ms ease; }
+.dashboard-tabs button:hover { background: #f5f3f0; color: var(--ink); }
+.dashboard-tabs button.is-active { background: #fff; color: var(--ink); box-shadow: 0 2px 10px rgb(30 35 32 / 10%); }
+.dashboard-tabs .tab-count { display: inline-grid; min-width: 23px; height: 23px; place-items: center; padding: 0 6px; border-radius: 100px; background: #edf3ef; color: #28654f; font-size: 12px; }
+.dashboard-section [role="tabpanel"] > article { margin-top: 14px; }
+.dashboard-help-icon { display: grid; width: 42px; height: 42px; place-items: center; margin-bottom: 16px; border-radius: 50%; background: #edf3ef; color: var(--green); }
+.certificate-row { display: flex; align-items: center; gap: 10px; padding: 14px 0; border-top: 1px solid var(--line); color: var(--green); }
+.certificate-row span { flex: 1; color: var(--ink); }
+.certificate-row small { color: #626762; }
+@media (max-width: 600px) { .dashboard-tabs { border-radius: 20px; } .dashboard-tabs button { min-height: 42px; padding: 0 13px; font-size: 13px; } .certificate-row { align-items: flex-start; flex-wrap: wrap; } .certificate-row small { width: 100%; padding-left: 28px; } }
+.dashboard-tabs { gap: clamp(22px, 4vw, 54px); overflow-x: auto; padding: 0 4px; margin-bottom: 22px; border: 0; border-bottom: 1px solid #d7d7d7; border-radius: 0; background: transparent; }
+.dashboard-tabs button { position: relative; flex: 0 0 auto; min-height: 48px; padding: 0 2px 12px; border-radius: 0; color: #686d69; font-size: 16px; font-weight: 500; transition: color 180ms ease; }
+.dashboard-tabs button:hover { background: transparent; color: var(--ink); }
+.dashboard-tabs button.is-active { background: transparent; color: var(--ink); box-shadow: none; }
+.dashboard-tabs button.is-active::after { position: absolute; right: 0; bottom: -1px; left: 0; height: 2px; border-radius: 2px 2px 0 0; background: var(--green); content: ""; animation: dashboard-tab-enter 220ms ease both; transform-origin: center; }
+.dashboard-section [role="tabpanel"] { animation: dashboard-panel-enter 240ms ease both; }
+@keyframes dashboard-tab-enter { from { transform: scaleX(.35); opacity: .45; } to { transform: scaleX(1); opacity: 1; } }
+@keyframes dashboard-panel-enter { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+@media (prefers-reduced-motion: reduce) { .dashboard-tabs button, .dashboard-tabs button.is-active::after, .dashboard-section [role="tabpanel"] { animation: none; transition: none; } }
+@media (max-width: 600px) { .dashboard-tabs { gap: 24px; border-radius: 0; } .dashboard-tabs button { min-height: 44px; padding: 0 1px 11px; font-size: 14px; } }
+.dashboard-panels { overflow: hidden; }
+.dashboard-panel { animation: dashboard-panel-slide 360ms cubic-bezier(.22,1,.36,1) both; }
+@keyframes dashboard-panel-slide { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: translateX(0); } }
+@media (prefers-reduced-motion: reduce) { .dashboard-panel { animation: none; } }
+.dashboard-panel-viewport { overflow: hidden; }
+.dashboard-panel-track { display: flex; align-items: flex-start; transition: transform 520ms cubic-bezier(.22,1,.36,1); will-change: transform; }
+.dashboard-panel-track > .dashboard-panel { flex: 0 0 100%; min-width: 0; animation: none; }
+@media (prefers-reduced-motion: reduce) { .dashboard-panel-track { transition: none; } }
+.dashboard-tabs { position: relative; }
+.dashboard-tabs::after { position: absolute; bottom: -1px; left: var(--active-tab-left, 0); width: var(--active-tab-width, 0); height: 2px; border-radius: 2px 2px 0 0; background: var(--green); content: ""; transition: left 360ms cubic-bezier(.22,1,.36,1), width 360ms cubic-bezier(.22,1,.36,1); }
+.dashboard-tabs button.is-active::after { display: none; }
+.dashboard-panel-track { display: block; transform: none !important; transition: none; will-change: auto; }
+.dashboard-panel-track > .dashboard-panel { animation: dashboard-panel-enter 240ms ease both; }

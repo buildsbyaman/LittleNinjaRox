@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { homeDescription, homeTitle, siteName, siteOrigin } from "@/lib/site-seo";
+import { ActionToast } from "@/components/action-toast";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -19,6 +20,7 @@ export default function RootLayout({
     <html lang="en" className="bg-background" suppressHydrationWarning>
       <body className="font-sans antialiased">
         {children}
+        <ActionToast />
       </body>
     </html>
   );

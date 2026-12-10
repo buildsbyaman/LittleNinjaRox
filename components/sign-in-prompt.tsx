@@ -1,6 +1,7 @@
 "use client";
 
 import Script from "next/script";
+import { notify, notifyAfterNavigation } from "@/components/action-toast";
 import { useCallback, useEffect, useState } from "react";
 import { UserRound, LoaderCircle, X } from "lucide-react";
 
@@ -17,6 +18,7 @@ declare global {
             callback: (response: GoogleCredentialResponse) => void;
           }) => void;
           prompt: () => void;
+          renderButton: (element: HTMLElement, options: { type: "standard"; size: "large"; theme: "outline"; text: "signin_with"; shape: "pill" }) => void;
         };
       };
     };
@@ -41,6 +43,17 @@ export function SignInPrompt() {
   const [error, setError] = useState("");
   const [collapsed, setCollapsed] = useState(true);
   const [checkingSession, setCheckingSession] = useState(true);
+  const [headerLoginRequested, setHeaderLoginRequested] = useState(false);
+
+  useEffect(() => {
+    const open = () => { setHeaderLoginRequested(true); setCollapsed(false); };
+    window.addEventListener("little-ninja-open-signin", open);
+    if (new URLSearchParams(window.location.search).has("signin")) {
+      setCollapsed(false);
+      window.history.replaceState(null, "", window.location.pathname + window.location.hash);
+    }
+    return () => window.removeEventListener("little-ninja-open-signin", open);
+  }, []);
 
   useEffect(() => {
     const hero = document.querySelector(".hero");
@@ -94,9 +107,12 @@ export function SignInPrompt() {
       const result = (await response.json()) as { user?: SignedInUser; error?: string };
       if (!response.ok || !result.user) throw new Error(result.error || "Google sign-in failed. Please try again.");
       setUser(result.user);
+      notifyAfterNavigation("Signed in successfully.");
       window.location.assign("/dashboard");
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Google sign-in failed. Please try again.");
+      const message = cause instanceof Error ? cause.message : "Google sign-in failed. Please try again.";
+      setError(message);
+      notify(message, "error");
     } finally {
       setLoading(false);
     }
@@ -121,6 +137,12 @@ export function SignInPrompt() {
         return true;
       }
       setReady(true);
+      const target = document.getElementById("google-header-login");
+      if (target) window.google.accounts.id.renderButton(target, { type: "standard", size: "large", theme: "outline", text: "signin_with", shape: "pill" });
+      if (headerLoginRequested) {
+        window.google.accounts.id.prompt();
+        setHeaderLoginRequested(false);
+      }
       return true;
     };
     if (!initialize()) {
@@ -139,7 +161,7 @@ export function SignInPrompt() {
     return () => {
       active = false;
     };
-  }, [handleCredential, user, collapsed, checkingSession]);
+  }, [handleCredential, user, collapsed, checkingSession, headerLoginRequested]);
 
   async function signOut() {
     setLoading(true);
@@ -148,8 +170,11 @@ export function SignInPrompt() {
       const response = await fetch("/api/auth/logout", { method: "POST" });
       if (!response.ok) throw new Error("Could not sign out. Please try again.");
       setUser(null);
+      notify("Signed out successfully.");
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not sign out. Please try again.");
+      const message = cause instanceof Error ? cause.message : "Could not sign out. Please try again.";
+      setError(message);
+      notify(message, "error");
     } finally {
       setLoading(false);
     }
@@ -157,9 +182,10 @@ export function SignInPrompt() {
 
   return (
     <aside className={`signin-prompt${collapsed ? " is-collapsed" : ""}`} aria-label="Google account sign-in">
-      {!collapsed && !user && !checkingSession && process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID && (
+      {!user && process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID && (
         <Script src="https://accounts.google.com/gsi/client" strategy="afterInteractive" />
       )}
+      <div id="google-header-login" className="google-header-login" aria-hidden="true" />
       <button className="signin-collapse" type="button" aria-expanded={!collapsed} aria-controls="signin-panel" aria-label={collapsed ? "Open sign-in" : "Close sign-in"} onClick={() => setCollapsed(!collapsed)}>
         {collapsed ? <UserRound size={16} /> : <X size={16} />}
       </button>

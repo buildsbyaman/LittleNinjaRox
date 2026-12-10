@@ -1,12 +1,26 @@
 "use client";
 
 import Link from "next/link";
+import { notifyAfterNavigation } from "@/components/action-toast";
 import { useEffect, useRef, useState } from "react";
 import { ArrowUpRight, Menu, X } from "lucide-react";
 import { Brand } from "./brand";
 
-export function SiteHeader({ standalone = false }: { standalone?: boolean } = {}) {
+export function SiteHeader({ standalone = false, signOutAction }: { standalone?: boolean; signOutAction?: () => Promise<void> } = {}) {
   const [open, setOpen] = useState(false);
+  const [account, setAccount] = useState<{ name: string; email: string; picture?: string } | null>(null);
+  const [accountReady, setAccountReady] = useState(false);
+
+  useEffect(() => {
+    if (signOutAction) return;
+    const controller = new AbortController();
+    fetch("/api/auth/me", { cache: "no-store", signal: controller.signal })
+      .then((response) => response.ok ? response.json() : Promise.reject())
+      .then((data: { user: typeof account }) => setAccount(data.user))
+      .catch(() => {})
+      .finally(() => { if (!controller.signal.aborted) setAccountReady(true); });
+    return () => controller.abort();
+  }, [signOutAction]);
   const headerRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
@@ -42,14 +56,22 @@ export function SiteHeader({ standalone = false }: { standalone?: boolean } = {}
         <Link onClick={() => setOpen(false)} href={standalone ? "/#reviews" : "#reviews"}>
           Reviews
         </Link>
+        {!signOutAction && accountReady && <div className="mobile-account">
+          {account ? <><span>{account.name} · {account.email}</span><Link href="/dashboard" onClick={() => setOpen(false)}>Dashboard</Link></> : <button type="button" onClick={() => { setOpen(false); standalone ? window.location.assign("/?signin=1") : window.dispatchEvent(new Event("little-ninja-open-signin")); }}>Log in</button>}
+        </div>}
       </nav>
       <div className="header-actions">
-        <Link className="nav-community" href={standalone ? "/#reviews" : "#reviews"}>
-          Parent reviews <ArrowUpRight size={15} />
-        </Link>
-        <Link className="nav-programs" href={standalone ? "/#facilities" : "#facilities"}>
-          Explore activities <ArrowUpRight size={15} />
-        </Link>
+        {signOutAction ? (
+          <form action={signOutAction} className="header-signout" onSubmit={() => notifyAfterNavigation("Signed out successfully.")}><button type="submit">Sign out</button></form>
+        ) : accountReady && (account ? (
+          <div className="header-account">
+            {account.picture ? <img src={account.picture} alt="" /> : <span className="header-account-initial">{account.name.slice(0, 1)}</span>}
+            <span className="header-account-details"><strong>{account.name}</strong><small>{account.email}</small></span>
+            <Link href="/dashboard" className="header-dashboard">Dashboard</Link>
+          </div>
+        ) : (
+          <button className="header-login" type="button" onClick={() => standalone ? window.location.assign("/?signin=1") : window.dispatchEvent(new Event("little-ninja-open-signin"))}>Log in <ArrowUpRight size={15} /></button>
+        ))}
       </div>
       <button
         className="mobile-menu"

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { createSession, verifyGoogleCredential } from "@/lib/auth-session";
+import { createAuthCookies, findOrCreateUser, verifyGoogleCredential } from "@/lib/auth-session";
 
 export async function POST(request: Request) {
   try {
@@ -8,11 +8,12 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "A Google sign-in credential is required." }, { status: 400 });
     }
 
-    const user = await verifyGoogleCredential(body.credential.trim());
+    const googleUser = await verifyGoogleCredential(body.credential.trim());
+    const user = await findOrCreateUser(googleUser);
     const response = NextResponse.json({
       user: { email: user.email, name: user.name, picture: user.picture },
     });
-    response.headers.append("Set-Cookie", createSession(user));
+    for (const value of await createAuthCookies(user)) response.headers.append("Set-Cookie", value);
     return response;
   } catch (error) {
     const message = error instanceof Error ? error.message : "Google sign-in failed. Please try again.";
