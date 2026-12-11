@@ -22,9 +22,11 @@ Index: `{ parentUserId: 1, name: 1 }`. Do not deduplicate children globally by n
 
 ### events
 
-`_id`, `slug` (unique), `name`, `description`, `startsAt`, `endsAt`, `registrationOpensAt`, `registrationClosesAt`, `status` (`draft | open | closed | completed | archived`), `certificatePolicy: { enabled, visibleFrom, templateId, updatedBy, updatedAt }`, timestamps.
+`_id`, `slug` (unique), `name`, `description`, `venue`, `startsAt`, `endsAt`, `registrationOpensAt`, `registrationClosesAt`, `status` (`draft | open | closed | completed | archived`), `certificatePolicy: { enabled, visibleFrom, templateId, updatedBy, updatedAt }`, timestamps.
 
 ### registrations
+
+`childSnapshot` is the source of truth for the child details shown on a registration. Deleting a child profile preserves or fills this snapshot before removing the profile, so the registration, payment, and certificate remain readable. The historical `childId` can still identify the child who registered even if the profile document has been deleted.
 
 `_id`, `eventId` -> events, `childId` -> children, `parentUserId` -> users, `category`, `status` (`pending | confirmed | cancelled`), `bibNumber`, `heat`, `course`, `checkedIn`, `checkedInAt`, `position`, `consents: { participation, medical, photos }`, `medicalNotes`, `guardianSnapshot: { name, email, phone, relationship }`, `childSnapshot: { name, dateOfBirth, gender, school, shirtSize }`, timestamps.
 
@@ -42,7 +44,7 @@ Indexes: `{ registrationId: 1, createdAt: -1 }`, unique sparse `providerPaymentI
 
 `_id`, `registrationId` (unique) -> registrations, `eventId`, `childId`, `parentUserId`, `status` (`pending | issued | revoked`), `certificateNumber` (unique sparse), `fileUrl`, `issuedAt`, `issuedBy`, timestamps.
 
-Certificate access must check both `events.certificatePolicy.enabled` and `visibleFrom <= now`, as well as that the authenticated parent owns the child/registration. Store a generated PDF in private object storage; serve via a short-lived signed URL after authorization.
+The parent portal checks registration ownership on the server. A confirmed registration becomes eligible after the event ends when `events.certificatePolicy.enabled` is explicitly true. If an end time is missing, the event's start date must have passed in Asia/Kolkata. An optional `visibleFrom` delays release further. Revoked certificates stay hidden, and an individual issuance record is optional. The browser builds the PDF on demand from the eligible event details and the registration's child snapshot.
 
 ### refreshTokens
 

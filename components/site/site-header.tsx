@@ -3,13 +3,15 @@
 import Link from "next/link";
 import { notifyAfterNavigation } from "@/components/action-toast";
 import { useEffect, useRef, useState } from "react";
-import { ArrowUpRight, Menu, X } from "lucide-react";
+import { ArrowUpRight, LogOut, Menu, X } from "lucide-react";
 import { Brand } from "./brand";
 
-export function SiteHeader({ standalone = false, signOutAction }: { standalone?: boolean; signOutAction?: () => Promise<void> } = {}) {
+type HeaderAccount = { name: string; email: string; picture?: string };
+
+export function SiteHeader({ standalone = false, initialAccount = null, signOutAction }: { standalone?: boolean; initialAccount?: HeaderAccount | null; signOutAction?: () => Promise<void> } = {}) {
   const [open, setOpen] = useState(false);
-  const [account, setAccount] = useState<{ name: string; email: string; picture?: string } | null>(null);
-  const [accountReady, setAccountReady] = useState(false);
+  const [account, setAccount] = useState<HeaderAccount | null>(initialAccount);
+  const [accountReady, setAccountReady] = useState(Boolean(initialAccount));
 
   useEffect(() => {
     if (signOutAction) return;
@@ -56,19 +58,23 @@ export function SiteHeader({ standalone = false, signOutAction }: { standalone?:
         <Link onClick={() => setOpen(false)} href={standalone ? "/#reviews" : "#reviews"}>
           Reviews
         </Link>
-        {!signOutAction && accountReady && <div className="mobile-account">
-          {account ? <><span>{account.name} · {account.email}</span><Link href="/dashboard" onClick={() => setOpen(false)}>Dashboard</Link></> : <button type="button" onClick={() => { setOpen(false); standalone ? window.location.assign("/?signin=1") : window.dispatchEvent(new Event("little-ninja-open-signin")); }}>Log in</button>}
+        {accountReady && <div className="mobile-account">
+          {account ? <><span>{account.name} · {account.email}</span>{signOutAction ? <form action={signOutAction} className="header-signout" onSubmit={() => { setOpen(false); notifyAfterNavigation("Signed out successfully."); }}><button type="submit"><LogOut size={14} aria-hidden="true" /> Sign out</button></form> : <Link href="/dashboard" onClick={() => setOpen(false)}>Dashboard</Link>}</> : !signOutAction && <button type="button" onClick={() => { setOpen(false); standalone ? window.location.assign("/?signin=1") : window.dispatchEvent(new Event("little-ninja-open-signin")); }}>Log in</button>}
         </div>}
       </nav>
       <div className="header-actions">
-        {signOutAction ? (
-          <form action={signOutAction} className="header-signout" onSubmit={() => notifyAfterNavigation("Signed out successfully.")}><button type="submit">Sign out</button></form>
-        ) : accountReady && (account ? (
+        {accountReady && (account ? (
           <div className="header-account">
             {account.picture ? <img src={account.picture} alt="" /> : <span className="header-account-initial">{account.name.slice(0, 1)}</span>}
             <span className="header-account-details"><strong>{account.name}</strong><small>{account.email}</small></span>
-            <Link href="/dashboard" className="header-dashboard">Dashboard</Link>
+            {signOutAction ? (
+              <form action={signOutAction} className="header-signout" onSubmit={() => notifyAfterNavigation("Signed out successfully.")}><button type="submit"><LogOut size={14} aria-hidden="true" /> Sign out</button></form>
+            ) : (
+              <Link href="/dashboard" className="header-dashboard">Dashboard</Link>
+            )}
           </div>
+        ) : signOutAction ? (
+          <form action={signOutAction} className="header-signout" onSubmit={() => notifyAfterNavigation("Signed out successfully.")}><button type="submit"><LogOut size={14} aria-hidden="true" /> Sign out</button></form>
         ) : (
           <button className="header-login" type="button" onClick={() => standalone ? window.location.assign("/?signin=1") : window.dispatchEvent(new Event("little-ninja-open-signin"))}>Log in <ArrowUpRight size={15} /></button>
         ))}
