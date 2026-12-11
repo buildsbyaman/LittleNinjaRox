@@ -1,17 +1,28 @@
 "use client";
 
-import { useLayoutEffect, useRef, useState } from "react";
-import { ArrowUpRight, Award, CalendarDays, Download, Eye, Mail, MapPin, MessageCircle } from "lucide-react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { ArrowUpRight, Award, CalendarDays, Download, Eye, Mail, MapPin, MessageCircle, RefreshCw } from "lucide-react";
 import { ChildProfiles, type ChildProfile } from "./child-profiles";
 import { normalizedChildGender } from "@/lib/child-gender";
 import type { CertificateDetails } from "@/lib/certificate-details";
 import type { OpenEvent } from "@/lib/parent-registrations";
 import { notify } from "./action-toast";
+import { EventRegisterButton } from "./event-register-button";
+import { RetryPaymentButton } from "./retry-payment-button";
 
 type Entry = Record<string, any>;
 type Tab = "registrations" | "children" | "certificates" | "events" | "support";
 
-function CertificateRow({ details }: { details: CertificateDetails }) {
+function paymentStatusTone(value: unknown): "pending" | "failed" | "paid" | "neutral" {
+  const status = String(value ?? "").toLowerCase();
+  if (status === "pending" || status === "creating" || status === "authorized") return "pending";
+  if (status === "failed" || status === "review" || status === "refunded" || status === "no_payment" || status === "checkout_closed") return "failed";
+  if (status === "paid" || status === "captured") return "paid";
+  return "neutral";
+}
+
+function CertificateRow({ registrationId, details }: { registrationId: string; details: CertificateDetails }) {
   const [busy, setBusy] = useState(false);
 
   async function openCertificate(action: "view" | "download") {
@@ -24,7 +35,18 @@ function CertificateRow({ details }: { details: CertificateDetails }) {
     if (preview) preview.opener = null;
     setBusy(true);
     try {
-      const { generateCertificate } = await import("@/lib/certificate-pdf");
+      const [issueRes, { generateCertificate }] = await Promise.all([
+        fetch("/api/certificates/issue", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ registrationId }),
+        }),
+        import("@/lib/certificate-pdf"),
+      ]);
+      if (!issueRes.ok) {
+        const body = (await issueRes.json().catch(() => ({}))) as { error?: string };
+        throw new Error(body.error || "Could not issue the certificate.");
+      }
       const pdf = await generateCertificate(details);
       if (preview?.closed) return;
       const url = URL.createObjectURL(pdf);
@@ -82,11 +104,32 @@ function displayEventDates(startsAt: string | null, endsAt: string | null) {
   return start === end ? start : `${start} – ${end}`;
 }
 export function DashboardTabs({ entries, children, events, loadError }: { entries: Entry[] | null; children: ChildProfile[] | null; events: OpenEvent[] | null; loadError: boolean }) {
+  const router = useRouter();
   const [active, setActive] = useState<Tab>("registrations");
   const [currentEntries, setCurrentEntries] = useState(entries);
   const [currentChildren, setCurrentChildren] = useState(children);
+  const [checkingPayment, setCheckingPayment] = useState<string | null>(null);
+  useEffect(() => setCurrentEntries(entries), [entries]);
+  useEffect(() => setCurrentChildren(children), [children]);
+  const hasUnresolvedPayment = currentEntries?.some(entry => entry.payment?.canCheckProvider && String(entry.payment.status).toLowerCase() === "pending") ?? false;
+  useEffect(() => {
+    if (!hasUnresolvedPayment) return;
+    const timer = window.setInterval(() => { if (document.visibilityState === "visible") router.refresh(); }, 60_000);
+    return () => window.clearInterval(timer);
+  }, [hasUnresolvedPayment, router]);
+  async function checkPayment(registrationId: string) {
+    if (checkingPayment) return;
+    setCheckingPayment(registrationId);
+    try {
+      const response = await fetch("/api/payments/razorpay/status", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ registrationId }), cache: "no-store" });
+      const data = await response.json() as { state?: string; error?: string };
+      if (!response.ok) throw new Error(data.error || "Payment status is temporarily unavailable.");
+      if (data.state && data.state !== "pending") router.refresh();
+      else notify("Payment is still pending. Please check again later.", "success");
+    } catch (error) { notify(error instanceof Error ? error.message : "Could not check payment status.", "error"); }
+    finally { setCheckingPayment(null); }
+  }
   const certificateEntries = currentEntries?.filter(entry => entry.certificateEvent) ?? [];
-  const reflectChild = (child: ChildProfile) => setCurrentEntries(current => current?.map(entry => entry.childId === child.id ? { ...entry, childName: child.name, dob: child.dateOfBirth, gender: child.gender, school: child.school, tshirt: child.shirtSize } : entry) ?? null);
   const tabsRef = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const root = tabsRef.current;
@@ -110,19 +153,24 @@ export function DashboardTabs({ entries, children, events, loadError }: { entrie
     <div className="dashboard-panel-track" style={{ transform: `translateX(-${tabs.findIndex((tab) => tab.id === active) * 100}%)` }}>
     {active === "registrations" && <div id="panel-registrations" className="dashboard-panel registrations-grid" role="tabpanel" aria-labelledby="tab-registrations">
       {loadError ? <article className="registration-empty"><p>Your registrations couldn’t be loaded.</p><a href="/dashboard">Try again <ArrowUpRight size={15}/></a></article> : currentEntries?.length === 0 ? <article className="registration-empty"><h3>No registrations yet</h3><p>Entries linked to your guardian account will appear here. If you registered with another Google account, sign in with that account.</p></article> : currentEntries?.map((r, i) => <article key={String(r._id ?? i)} className="registration-card">
-        <div className="parent-title"><div><p>{r.category || "Event registration"}</p><h3>{r.childName}</h3></div><span>{r.payment?.status || "Payment status unavailable"}</span></div>
-        <p className="registration-summary">BIB {r.bibNumber ?? "Not assigned yet"}</p>
+        <div className="parent-title registration-title">
+          <div className="registration-identity"><p>{r.category || "Event registration"}</p><h3>{r.childName}</h3><p className="registration-summary">BIB {r.bibNumber ?? "Not assigned yet"}</p></div>
+          <div className="registration-payment-controls">
+            <div className="registration-status-group"><span role="status" aria-live="polite" className={`payment-status payment-status--${paymentStatusTone(r.payment?.status)}`}>{r.payment?.status === "checkout_closed" ? "Checkout closed" : r.payment?.status === "no_payment" ? "Payment incomplete" : r.payment?.status || "Payment status unavailable"}</span>{r.payment?.canCheckProvider && ["pending", "failed", "checkout_closed", "no_payment"].includes(String(r.payment?.status ?? "").toLowerCase()) && <button type="button" className="registration-status-check" disabled={Boolean(checkingPayment)} aria-label={`Refresh payment status for ${r.childName}`} onClick={() => void checkPayment(String(r._id))}><RefreshCw size={15} aria-hidden="true" className={checkingPayment === String(r._id) ? "is-spinning" : ""} />{checkingPayment === String(r._id) ? "Checking…" : "Refresh"}</button>}</div>
+            {r.payment?.canCheckProvider && ["no_payment", "checkout_closed", "failed"].includes(String(r.payment?.status ?? "").toLowerCase()) && <RetryPaymentButton registrationId={String(r._id)} />}
+          </div>
+        </div>
         <details name={`registration-details-${i}`}><summary>Race details</summary><Fields values={{ Heat: r.heat, Course: r.course, "Checked in": r.checkedIn, Position: r.position }}/></details>
         <details name={`registration-details-${i}`}><summary>Child and guardian details</summary><Fields values={{ Birthday: r.dob, Gender: r.gender, School: r.school, "T-shirt size": r.tshirt, Guardian: r.guardianName, Relationship: r.relation, Phone: r.guardianPhone, Email: r.guardianEmail, "Medical notes": r.medicalNotes }}/></details>
         <details name={`registration-details-${i}`}><summary>Payment details</summary><Fields values={{ "Amount (₹)": r.payment?.amount, "Paid on": displayPaymentTime(r.payment?.paidAt), ...(r.couponCode ? { "Coupon code": r.couponCode } : {}) }}/></details>
         <details name={`registration-details-${i}`}><summary>Permissions and consent</summary><Fields values={{ Participation: r.consentParticipation, Medical: r.consentMedical, Photos: r.consentPhotos }}/></details>
       </article>)}
     </div>}
-    {active === "children" && (currentChildren === null ? <div id="panel-children" className="dashboard-panel children-grid" role="tabpanel" aria-labelledby="tab-children"><article><h3>Child profiles couldn’t be loaded</h3><a href="/dashboard">Try again <ArrowUpRight size={15}/></a></article></div> : <ChildProfiles children={currentChildren} onChildrenChange={setCurrentChildren} onProfileChange={reflectChild} />)}
+    {active === "children" && (currentChildren === null ? <div id="panel-children" className="dashboard-panel children-grid" role="tabpanel" aria-labelledby="tab-children"><article><h3>Child profiles couldn’t be loaded</h3><a href="/dashboard">Try again <ArrowUpRight size={15}/></a></article></div> : <ChildProfiles children={currentChildren} onChildrenChange={setCurrentChildren} />)}
     {active === "certificates" && <div id="panel-certificates" className="dashboard-panel certificates-grid" role="tabpanel" aria-labelledby="tab-certificates">
       {currentEntries === null ? <article className="certificate-empty"><p>Certificates couldn’t be loaded. <a href="/dashboard">Try again</a></p></article>
         : certificateEntries.length === 0 ? <article className="certificate-empty"><h3>No certificates yet</h3><p>No certificates are available yet.</p></article>
-        : certificateEntries.map(entry => <CertificateRow key={entry._id} details={{
+        : certificateEntries.map(entry => <CertificateRow key={entry._id} registrationId={String(entry._id)} details={{
           ...entry.certificateEvent,
           participant: entry.childName,
           school: typeof entry.school === "string" ? entry.school : "",
@@ -135,26 +183,23 @@ export function DashboardTabs({ entries, children, events, loadError }: { entrie
     {active === "events" && <div id="panel-events" className="dashboard-panel events-grid" role="tabpanel" aria-labelledby="tab-events">
       {events === null ? <article className="event-empty"><p>Latest events couldn’t be loaded.</p><a href="/dashboard">Try again <ArrowUpRight size={15}/></a></article>
         : events.length === 0 ? <article className="event-empty"><h3>No open events right now</h3><p>New LittleNinjaRox events open for registration will appear here.</p></article>
-        : events.map(event => {
-          const registerHref = event.registrationUrl ?? `https://wa.me/917389505338?text=${encodeURIComponent(`Hi LittleNinjaRox, I'd like to register for ${event.name}.`)}`;
-          return <article key={event.id} className="event-card">
+        : events.map(event => (
+          <article key={event.id} className="event-card">
             <div className="parent-title">
               <div>
                 <p className="event-dates"><CalendarDays size={14} aria-hidden="true" /> {displayEventDates(event.startsAt, event.endsAt)}</p>
                 <h3>{event.name}</h3>
               </div>
-              <span>Open</span>
+              <span>{event.fee > 0 ? `₹${event.fee.toLocaleString("en-IN")}` : "Open"}</span>
             </div>
             {event.venue && <p className="event-venue"><MapPin size={15} aria-hidden="true" /> {event.venue}</p>}
             {event.description && <p className="event-description">{event.description}</p>}
             {event.registrationClosesAt && <p className="event-deadline">Registration closes {displayDate(event.registrationClosesAt)}</p>}
             <div className="event-actions">
-              <a href={registerHref} target="_blank" rel="noopener noreferrer" className="event-register-btn">
-                Register now <ArrowUpRight size={15} aria-hidden="true" />
-              </a>
+              <EventRegisterButton event={event} variant="dashboard" />
             </div>
-          </article>;
-        })}
+          </article>
+        ))}
     </div>}
     {active === "support" && <div id="panel-support" className="dashboard-panel" role="tabpanel" aria-labelledby="tab-support">
       <article className="support-card">

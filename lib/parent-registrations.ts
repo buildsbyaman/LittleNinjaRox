@@ -1,7 +1,8 @@
 import { MongoClient, ObjectId } from "mongodb";
 import type { AuthUser } from "./auth-session";
 import { normalizedChildGender } from "./child-gender";
-import { certificateEvent } from "./certificate-details";
+import { certificateEvent, formatEventVenue } from "./certificate-details";
+import { completePastEvents } from "./event-validation";
 
 let connection: Promise<MongoClient> | undefined;
 
@@ -40,6 +41,9 @@ export async function parentRegistrations(parent: AuthUser) {
     db.collection("certificates").find({ parentUserId: parentId, registrationId: { $in: ids }, status: "revoked" }, { projection: { registrationId: 1 } }).toArray(),
     db.collection("events").find({ _id: { $in: eventIds } }, { projection: { name: 1, startsAt: 1, endsAt: 1, venue: 1, location: 1, certificatePolicy: 1 } }).toArray(),
   ]);
+  const attemptIds = payments.map(payment => payment.attemptId).filter((id): id is ObjectId => id instanceof ObjectId);
+  const attempts = attemptIds.length ? await db.collection("paymentAttempts").find({ _id: { $in: attemptIds } }).toArray() : [];
+  const attemptsById = new Map(attempts.map(attempt => [String(attempt._id), attempt]));
   const latestPayment = new Map<string, (typeof payments)[number]>();
   for (const payment of payments) if (!latestPayment.has(String(payment.registrationId))) latestPayment.set(String(payment.registrationId), payment);
   const revoked = new Set(revokedCertificates.map(certificate => String(certificate.registrationId)));
@@ -47,6 +51,8 @@ export async function parentRegistrations(parent: AuthUser) {
   const now = new Date();
   return registrations.map((registration) => {
     const payment = latestPayment.get(String(registration._id));
+    const attempt = payment?.attemptId ? attemptsById.get(String(payment.attemptId)) : null;
+    const paidForCertificate = !payment?.attemptId || (attempt?.state === "paid" && payment.status === "paid");
     const child = registration.childSnapshot ?? {};
     const guardian = registration.guardianSnapshot ?? {};
     const consents = registration.consents ?? {};
@@ -73,9 +79,9 @@ export async function parentRegistrations(parent: AuthUser) {
       consentMedical: consents.medical,
       consentPhotos: consents.photos,
       createdAt: registration.createdAt instanceof Date ? registration.createdAt.toISOString() : registration.createdAt ?? null,
-      payment: payment ? { status: payment.status, amount: payment.amountMinor / 100, paidAt: payment.paidAt instanceof Date ? payment.paidAt.toISOString() : payment.paidAt ?? null, paymentId: payment.providerPaymentId ?? null, orderId: payment.providerOrderId ?? null } : null,
+      payment: payment ? { status: attempt?.state === "pending" && ["failed", "checkout_closed", "no_payment"].includes(attempt.lastPaymentStatus) ? attempt.lastPaymentStatus : attempt?.state ?? payment.status, amount: payment.amountMinor / 100, paidAt: payment.paidAt instanceof Date ? payment.paidAt.toISOString() : payment.paidAt ?? null, paymentId: attempt?.providerPaymentId ?? payment.providerPaymentId ?? null, orderId: attempt?.providerOrderId ?? payment.providerOrderId ?? null, canCheckProvider: Boolean(attempt?.providerOrderId) } : null,
       couponCode: payment?.couponCode ?? null,
-      certificateEvent: typeof child.name === "string" && child.name.trim()
+      certificateEvent: paidForCertificate && typeof child.name === "string" && child.name.trim()
         ? certificateEvent(registration.status, revoked.has(String(registration._id)) ? "revoked" : null, eventsById.get(String(registration.eventId)), now)
         : null,
     };
@@ -88,6 +94,7 @@ export type OpenEvent = {
   name: string;
   description: string;
   venue: string;
+  fee: number;
   startsAt: string | null;
   endsAt: string | null;
   registrationClosesAt: string | null;
@@ -103,13 +110,25 @@ function isoOrNull(value: unknown): string | null {
 
 export async function openEvents(): Promise<OpenEvent[]> {
   const db = await parentDatabase();
+  await completePastEvents(db);
   const now = new Date();
+  const startOfToday = new Date(now);
+  startOfToday.setUTCHours(0, 0, 0, 0);
   const events = await db.collection("events").find(
     {
       status: "open",
       $and: [
         { $or: [{ registrationOpensAt: { $exists: false } }, { registrationOpensAt: null }, { registrationOpensAt: { $lte: now } }] },
         { $or: [{ registrationClosesAt: { $exists: false } }, { registrationClosesAt: null }, { registrationClosesAt: { $gte: now } }] },
+        {
+          $or: [
+            { endsAt: { $gte: now } },
+            { endsAt: { $exists: false }, startsAt: { $gte: startOfToday } },
+            { endsAt: null, startsAt: { $gte: startOfToday } },
+            { endsAt: { $exists: false }, startsAt: { $exists: false } },
+            { endsAt: null, startsAt: null },
+          ],
+        },
       ],
     },
     {
@@ -119,6 +138,7 @@ export async function openEvents(): Promise<OpenEvent[]> {
         description: 1,
         venue: 1,
         location: 1,
+        feeMinor: 1,
         startsAt: 1,
         endsAt: 1,
         registrationClosesAt: 1,
@@ -132,7 +152,8 @@ export async function openEvents(): Promise<OpenEvent[]> {
     slug: String(event.slug ?? ""),
     name: String(event.name ?? "Upcoming event"),
     description: String(event.description ?? ""),
-    venue: String(event.venue ?? event.location ?? ""),
+    venue: formatEventVenue(event.venue ?? event.location),
+    fee: typeof event.feeMinor === "number" ? event.feeMinor / 100 : 0,
     startsAt: isoOrNull(event.startsAt),
     endsAt: isoOrNull(event.endsAt),
     registrationClosesAt: isoOrNull(event.registrationClosesAt),

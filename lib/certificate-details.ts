@@ -21,6 +21,18 @@ function parseDate(value: unknown) {
   return date && Number.isFinite(date.getTime()) ? date : null;
 }
 
+export function formatEventVenue(location: unknown): string {
+  if (typeof location === "string") return location.trim();
+  if (location && typeof location === "object") {
+    const { name, address, city } = location as Record<string, unknown>;
+    return [name, address, city]
+      .filter((part): part is string => typeof part === "string" && Boolean(part.trim()))
+      .map(part => part.trim())
+      .join(", ");
+  }
+  return "";
+}
+
 export function certificateEvent(
   registrationStatus: unknown,
   certificateStatus: unknown,
@@ -40,16 +52,9 @@ export function certificateEvent(
 
   const name = typeof event.name === "string" ? event.name.trim() : "";
   if (!name) return null;
-  const location = event.venue ?? event.location;
-  let venue = "";
-  if (typeof location === "string") venue = location.trim();
-  else if (location && typeof location === "object") {
-    const { name, address, city } = location as Record<string, unknown>;
-    venue = [name, address, city].filter((part): part is string => typeof part === "string" && Boolean(part.trim())).map(part => part.trim()).join(", ");
-  }
   return {
     name,
     dates: end ? eventDate.formatRange(start, end) : eventDate.format(start),
-    venue,
+    venue: formatEventVenue(event.venue ?? event.location),
   };
 }

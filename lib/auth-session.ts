@@ -1,5 +1,7 @@
 import { createHash, createHmac, randomUUID, timingSafeEqual } from "node:crypto";
-import { MongoClient } from "mongodb";
+import { MongoClient, ObjectId } from "mongodb";
+import { limited } from "./payment-security";
+import { shouldRevokeRefreshFamily } from "./refresh-reuse";
 
 export const ACCESS_COOKIE = "little_ninja_rox_access";
 export const REFRESH_COOKIE = "little_ninja_rox_refresh";
@@ -80,7 +82,7 @@ async function issueRefresh(user: AuthUser, familyId = randomUUID()) {
   const expiresAt = new Date(claims.exp * 1000);
   const database = await db();
   await ensureRefreshIndexes(database);
-  await database.collection("refreshTokens").insertOne({ userId: user.userId, tokenHash: tokenHash(claims.jti), familyId, expiresAt, revokedAt: null, replacedByTokenId: null, createdAt: new Date() });
+  await database.collection("refreshTokens").insertOne({ userId: new ObjectId(user.userId), tokenHash: tokenHash(claims.jti), familyId, expiresAt, revokedAt: null, replacedByTokenId: null, createdAt: new Date() });
   return cookie(REFRESH_COOKIE, token, REFRESH_SECONDS);
 }
 export async function createAuthCookies(user: AuthUser) {
@@ -92,18 +94,35 @@ export async function refreshAuthCookies(token?: string) {
   const database = await db();
   await ensureRefreshIndexes(database);
   const hash = tokenHash(claims.jti);
-  const stored = await database.collection("refreshTokens").findOne({ tokenHash: hash, revokedAt: null, expiresAt: { $gt: new Date() } });
+  if (!await limited(database, "refresh", hash, 30, 3600)) return null;
+  const stored = await database.collection("refreshTokens").findOne({ tokenHash: hash, expiresAt: { $gt: new Date() } });
   if (!stored) return null;
-  const revoked = await database.collection("refreshTokens").updateOne({ _id: stored._id, revokedAt: null }, { $set: { revokedAt: new Date() } });
-  if (!revoked.modifiedCount) return null;
-  const userDoc = await database.collection("users").findOne({ _id: stored.userId });
-  if (!userDoc) return null;
-  const user: AuthUser = { userId: String(userDoc._id), sub: String(userDoc.googleId ?? userDoc._id), email: String(userDoc.email), name: String(userDoc.name ?? "Parent"), picture: typeof userDoc.picture === "string" ? userDoc.picture : undefined };
-  const newClaims = createClaims(user, "refresh", REFRESH_SECONDS);
-  const nextToken = makeJwt(newClaims, secret("JWT_REFRESH_SECRET"));
-  await database.collection("refreshTokens").insertOne({ userId: stored.userId, tokenHash: tokenHash(newClaims.jti), familyId: stored.familyId, expiresAt: new Date(newClaims.exp*1000), revokedAt: null, replacedByTokenId: null, createdAt: new Date() });
-  await database.collection("refreshTokens").updateOne({ _id: stored._id }, { $set: { replacedByTokenId: tokenHash(newClaims.jti) } });
-  return { user, cookies: [accessCookie(user), cookie(REFRESH_COOKIE, nextToken, REFRESH_SECONDS)] };
+  if (stored.revokedAt) {
+    if (shouldRevokeRefreshFamily(new Date(stored.revokedAt))) {
+      await database.collection("refreshTokens").updateMany({ familyId: stored.familyId, revokedAt: null }, { $set: { revokedAt: new Date() } });
+      console.warn("Refresh token family revoked after consumed-token reuse");
+    }
+    return null;
+  }
+  const userId = ObjectId.isValid(String(stored.userId)) ? new ObjectId(String(stored.userId)) : null;
+  if (!userId) return null;
+  const session = database.client.startSession();
+  const output: { value: { user: AuthUser; cookies: string[] } | null } = { value: null };
+  try {
+    await session.withTransaction(async () => {
+      const userDoc = await database.collection("users").findOne({ _id: userId }, { session });
+      if (!userDoc) return;
+      const user: AuthUser = { userId: String(userDoc._id), sub: String(userDoc.googleId ?? userDoc._id), email: String(userDoc.email), name: String(userDoc.name ?? "Parent"), picture: typeof userDoc.picture === "string" ? userDoc.picture : undefined };
+      const newClaims = createClaims(user, "refresh", REFRESH_SECONDS);
+      const nextToken = makeJwt(newClaims, secret("JWT_REFRESH_SECRET"));
+      const nextHash = tokenHash(newClaims.jti);
+      const revoked = await database.collection("refreshTokens").updateOne({ _id: stored._id, revokedAt: null }, { $set: { revokedAt: new Date(), replacedByTokenId: nextHash } }, { session });
+      if (!revoked.modifiedCount) return;
+      await database.collection("refreshTokens").insertOne({ userId, tokenHash: nextHash, familyId: stored.familyId, expiresAt: new Date(newClaims.exp*1000), revokedAt: null, replacedByTokenId: null, createdAt: new Date() }, { session });
+      output.value = { user, cookies: [accessCookie(user), cookie(REFRESH_COOKIE, nextToken, REFRESH_SECONDS)] };
+    });
+  } catch { return null; } finally { await session.endSession(); }
+  return output.value;
 }
 export async function revokeRefreshToken(token?: string) {
   const claims = verifyJwt(token, "JWT_REFRESH_SECRET", "refresh");
@@ -113,7 +132,7 @@ export async function revokeRefreshToken(token?: string) {
 export async function verifyGoogleCredential(credential: string): Promise<GoogleUser> {
   const audience = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
   if (!audience) throw new Error("Google Sign-In is not configured. Add NEXT_PUBLIC_GOOGLE_CLIENT_ID.");
-  const response = await fetch("https://oauth2.googleapis.com/tokeninfo", { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ id_token: credential }), cache: "no-store" });
+  const response = await fetch("https://oauth2.googleapis.com/tokeninfo", { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ id_token: credential }), cache: "no-store", signal: AbortSignal.timeout(8000) });
   if (!response.ok) throw new Error("Google could not verify this sign-in. Please try again.");
   const claims = await response.json() as Record<string, unknown>;
   if (claims.aud !== audience) throw new Error("This Google sign-in is not valid for LittleNinjaRox.");

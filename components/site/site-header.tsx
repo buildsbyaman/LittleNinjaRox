@@ -12,16 +12,31 @@ export function SiteHeader({ standalone = false, initialAccount = null, signOutA
   const [open, setOpen] = useState(false);
   const [account, setAccount] = useState<HeaderAccount | null>(initialAccount);
   const [accountReady, setAccountReady] = useState(Boolean(initialAccount));
+  const [isAdmin, setIsAdmin] = useState(false);
 
   useEffect(() => {
     if (signOutAction) return;
     const controller = new AbortController();
     fetch("/api/auth/me", { cache: "no-store", signal: controller.signal })
       .then((response) => response.ok ? response.json() : Promise.reject())
-      .then((data: { user: typeof account }) => setAccount(data.user))
+      .then((data: { user: typeof account; isAdmin?: boolean }) => {
+        setAccount(data.user);
+        setIsAdmin(Boolean(data.isAdmin));
+      })
       .catch(() => {})
       .finally(() => { if (!controller.signal.aborted) setAccountReady(true); });
-    return () => controller.abort();
+
+    const onAuthChanged = (event: Event) => {
+      const detail = (event as CustomEvent<{ user: HeaderAccount | null; isAdmin?: boolean }>).detail;
+      setAccount(detail?.user ?? null);
+      setIsAdmin(Boolean(detail?.isAdmin));
+      setAccountReady(true);
+    };
+    window.addEventListener("little-ninja-auth-changed", onAuthChanged);
+    return () => {
+      controller.abort();
+      window.removeEventListener("little-ninja-auth-changed", onAuthChanged);
+    };
   }, [signOutAction]);
   const headerRef = useRef<HTMLElement>(null);
 
@@ -59,7 +74,7 @@ export function SiteHeader({ standalone = false, initialAccount = null, signOutA
           Reviews
         </Link>
         {accountReady && <div className="mobile-account">
-          {account ? <><span>{account.name} · {account.email}</span>{signOutAction ? <form action={signOutAction} className="header-signout" onSubmit={() => { setOpen(false); notifyAfterNavigation("Signed out successfully."); }}><button type="submit"><LogOut size={14} aria-hidden="true" /> Sign out</button></form> : <Link href="/dashboard" onClick={() => setOpen(false)}>Dashboard</Link>}</> : !signOutAction && <button type="button" onClick={() => { setOpen(false); standalone ? window.location.assign("/?signin=1") : window.dispatchEvent(new Event("little-ninja-open-signin")); }}>Log in</button>}
+          {account ? <><span>{account.name} · {account.email}</span>{signOutAction ? <form action={signOutAction} className="header-signout" onSubmit={() => { setOpen(false); notifyAfterNavigation("Signed out successfully."); }}><button type="submit"><LogOut size={14} aria-hidden="true" /> Sign out</button></form> : <Link href={isAdmin ? "/admin" : "/dashboard"} onClick={() => setOpen(false)}>{isAdmin ? "Admin" : "Dashboard"}</Link>}</> : !signOutAction && <button type="button" onClick={() => { setOpen(false); standalone ? window.location.assign("/?signin=1") : window.dispatchEvent(new Event("little-ninja-open-signin")); }}>Log in</button>}
         </div>}
       </nav>
       <div className="header-actions">
@@ -70,7 +85,7 @@ export function SiteHeader({ standalone = false, initialAccount = null, signOutA
             {signOutAction ? (
               <form action={signOutAction} className="header-signout" onSubmit={() => notifyAfterNavigation("Signed out successfully.")}><button type="submit"><LogOut size={14} aria-hidden="true" /> Sign out</button></form>
             ) : (
-              <Link href="/dashboard" className="header-dashboard">Dashboard</Link>
+              <Link href={isAdmin ? "/admin" : "/dashboard"} className="header-dashboard">{isAdmin ? "Admin" : "Dashboard"}</Link>
             )}
           </div>
         ) : signOutAction ? (

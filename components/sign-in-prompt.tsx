@@ -1,9 +1,10 @@
 "use client";
 
 import Script from "next/script";
-import { notify, notifyAfterNavigation } from "@/components/action-toast";
+import { notify } from "@/components/action-toast";
+import { PENDING_REGISTER_EVENT_KEY } from "@/components/event-register-button";
 import { useCallback, useEffect, useState } from "react";
-import { UserRound, X } from "lucide-react";
+import { LoaderCircle, X } from "lucide-react";
 import { withMinimumRequestTime } from "@/lib/minimum-request-time";
 
 type SignedInUser = { email: string; name: string; picture?: string };
@@ -29,31 +30,27 @@ export function SignInPrompt() {
   const [user, setUser] = useState<SignedInUser | null>(null);
   const [loading, setLoading] = useState(false);
   const [ready, setReady] = useState(false);
-  const [error, setError] = useState("");
-  const [collapsed, setCollapsed] = useState(true);
+  const [open, setOpen] = useState(false);
   const [checkingSession, setCheckingSession] = useState(true);
 
   useEffect(() => {
-    const open = () => { setCollapsed(false); };
-    window.addEventListener("little-ninja-open-signin", open);
+    const handleOpen = () => setOpen(true);
+    window.addEventListener("little-ninja-open-signin", handleOpen);
     if (new URLSearchParams(window.location.search).has("signin")) {
-      setCollapsed(false);
+      setOpen(true);
       window.history.replaceState(null, "", window.location.pathname + window.location.hash);
     }
-    return () => window.removeEventListener("little-ninja-open-signin", open);
+    return () => window.removeEventListener("little-ninja-open-signin", handleOpen);
   }, []);
 
   useEffect(() => {
-    const hero = document.querySelector(".hero");
-    if (!hero) return;
-    const observer = new IntersectionObserver(([entry]) => {
-      if (!entry.isIntersecting && entry.boundingClientRect.bottom <= 0) {
-        setCollapsed(true);
-      }
-    });
-    observer.observe(hero);
-    return () => observer.disconnect();
-  }, []);
+    if (!open) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !loading) setOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [open, loading]);
 
   useEffect(() => {
     let active = true;
@@ -67,7 +64,7 @@ export function SignInPrompt() {
         if (active) setUser(user);
       })
       .catch(() => {
-        if (active) setError("Your saved sign-in could not be loaded. Try refreshing this page.");
+        if (active) notify("Your saved sign-in could not be loaded. Try refreshing this page.", "error");
       })
       .finally(() => {
         if (active) setCheckingSession(false);
@@ -80,25 +77,42 @@ export function SignInPrompt() {
 
   const handleCredential = useCallback(async (credential?: string) => {
     if (!credential) {
-      setError("Google didn’t return an account credential. Please try again.");
+      notify("Google didn’t return an account credential. Please try again.", "error");
       return;
     }
 
     setLoading(true);
-    setError("");
     try {
       const response = await withMinimumRequestTime(() => fetch("/api/auth/google", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ credential }),
       }));
-      const result = (await response.json()) as { user?: SignedInUser; error?: string };
+      const result = (await response.json()) as {
+        user?: SignedInUser;
+        isAdmin?: boolean;
+        redirectTo?: string;
+        error?: string;
+      };
       if (!response.ok || !result.user) throw new Error(result.error || "Google sign-in failed. Please try again.");
-      notifyAfterNavigation("Signed in successfully.");
-      window.location.assign("/dashboard");
+
+      setUser(result.user);
+      setLoading(false);
+      setOpen(false);
+      window.dispatchEvent(
+        new CustomEvent("little-ninja-auth-changed", {
+          detail: { user: result.user, isAdmin: Boolean(result.isAdmin) },
+        }),
+      );
+
+      const pendingEvent = sessionStorage.getItem(PENDING_REGISTER_EVENT_KEY);
+      if (pendingEvent && !result.isAdmin) {
+        notify("Signed in! Complete your event registration.");
+      } else {
+        notify("Signed in successfully.");
+      }
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : "Google sign-in failed. Please try again.";
-      setError(message);
       notify(message, "error");
       setLoading(false);
     }
@@ -108,7 +122,7 @@ export function SignInPrompt() {
     if (user || checkingSession) return;
     const clientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
     if (!clientId) {
-      setError("Google sign-in needs a Google client ID. Add NEXT_PUBLIC_GOOGLE_CLIENT_ID to your app environment.");
+      notify("Google sign-in is not configured right now.", "error");
       return;
     }
 
@@ -119,7 +133,7 @@ export function SignInPrompt() {
       try {
         window.google.accounts.id.initialize({ client_id: clientId, callback: (response) => void handleCredential(response.credential) });
       } catch {
-        setError(`This site origin is not authorized for Google sign-in. Add ${window.location.origin} to Authorized JavaScript origins for this OAuth client in Google Cloud Console.`);
+        notify("Google sign-in could not be initialized on this origin.", "error");
         return true;
       }
       setReady(true);
@@ -132,7 +146,7 @@ export function SignInPrompt() {
         attempts += 1;
         if (initialize() || attempts >= 50) {
           window.clearInterval(timer);
-          if (active && attempts >= 50) setError("Google sign-in couldn’t load. Check your connection and refresh the page.");
+          if (active && attempts >= 50) notify("Google sign-in couldn’t load. Check your connection and refresh the page.", "error");
         }
       }, 200);
       return () => {
@@ -148,27 +162,57 @@ export function SignInPrompt() {
   if (user) return null;
 
   return (
-    <aside className={`signin-prompt${collapsed ? " is-collapsed" : ""}`} aria-label="Google account sign-in">
+    <>
       {process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID && (
         <Script src="https://accounts.google.com/gsi/client" strategy="afterInteractive" />
       )}
-      <button className="signin-collapse" type="button" aria-expanded={!collapsed} aria-controls="signin-panel" aria-label={collapsed ? "Open sign-in" : "Close sign-in"} onClick={() => setCollapsed(!collapsed)}>
-        {collapsed ? <UserRound size={16} /> : <X size={16} />}
-      </button>
-      <div id="signin-panel" className="signin-prompt-content" inert={collapsed}>
-        <div className="signin-prompt-copy">
-          <strong>Parent sign-in</strong>
-        </div>
-        <div className="signin-google-slot">
-          <div id="google-header-login" hidden={loading || !ready || !!error} />
-          {(loading || !ready) && !error && (
-            <span className="signin-status" role="status">
-              {loading ? "Signing in…" : "Loading Google Sign-In…"}
-            </span>
-          )}
-        </div>
-        {error && <p className="signin-prompt-error" role="status">{error}</p>}
+      <div
+        className={`signin-modal-backdrop${open ? " is-open" : ""}`}
+        aria-hidden={!open}
+        inert={!open}
+        onClick={(event) => {
+          if (event.target === event.currentTarget && !loading) setOpen(false);
+        }}
+      >
+        <aside
+          id="signin-panel"
+          className="signin-modal"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="signin-modal-title"
+        >
+          <button
+            className="signin-modal-close"
+            type="button"
+            aria-label="Close sign-in"
+            disabled={loading}
+            onClick={() => setOpen(false)}
+          >
+            <X size={16} />
+          </button>
+          <div className="signin-modal-badge">
+            <img src="/logo.svg" alt="" width={68} height={68} />
+          </div>
+          <div className="signin-modal-copy">
+            <h2 id="signin-modal-title">Welcome back</h2>
+            <p>
+              Sign in with Google to manage child profiles, register for events,
+              and stay updated.
+            </p>
+          </div>
+          <div className="signin-google-slot">
+            <div id="google-header-login" hidden={loading || !ready} />
+            {(loading || !ready) && (
+              <span className="signin-status" role="status">
+                {loading ? <><LoaderCircle size={18} className="signin-status-spinner" aria-hidden="true" /><span className="sr-only">Signing in…</span></> : "Loading Google Sign-In…"}
+              </span>
+            )}
+          </div>
+          <p className="signin-modal-note">
+            No password needed — you’ll stay right on this page.
+          </p>
+        </aside>
       </div>
-    </aside>
+    </>
   );
 }

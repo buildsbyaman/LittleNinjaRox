@@ -16,7 +16,7 @@ function birthday(value: string) {
   return Number.isNaN(date.getTime()) ? "—" : new Intl.DateTimeFormat("en-IN", { day: "2-digit", month: "short", year: "numeric", timeZone: "UTC" }).format(date);
 }
 
-export function ChildProfiles({ children, onChildrenChange, onProfileChange }: { children: ChildProfile[]; onChildrenChange: (children: ChildProfile[]) => void; onProfileChange: (child: ChildProfile) => void }) {
+export function ChildProfiles({ children, onChildrenChange }: { children: ChildProfile[]; onChildrenChange: (children: ChildProfile[]) => void }) {
   const [editor, setEditor] = useState<Editor>(null);
   const [draft, setDraft] = useState<ChildProfile | null>(null);
   const [busy, setBusy] = useState(false);
@@ -72,7 +72,6 @@ export function ChildProfiles({ children, onChildrenChange, onProfileChange }: {
       });
       if (operation.mode === "edit") {
         onChildrenChange(children.map(child => child.id === result.child.id ? result.child : child));
-        onProfileChange(result.child);
       } else {
         onChildrenChange(children.filter(child => child.id !== operation.child.id));
       }

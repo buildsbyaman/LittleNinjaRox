@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import { ClubSite } from "@/components/club-site";
+import { openEvents } from "@/lib/parent-registrations";
 import { homeDescription, homeTitle, siteName, siteUrl } from "@/lib/site-seo";
+
+export const dynamic = "force-dynamic";
 
 const canonical = siteUrl("/");
 const title = `${homeTitle} · ${siteName}`;
@@ -47,14 +50,15 @@ const structuredData = {
   ],
 };
 
-export default function Page() {
+export default async function Page() {
+  const activeEvent = (await openEvents().catch(() => []))[0] ?? null;
   return (
     <>
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData).replace(/</g, "\\u003c") }}
       />
-      <ClubSite />
+      <ClubSite activeEvent={activeEvent} />
     </>
   );
 }

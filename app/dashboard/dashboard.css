@@ -1,4 +1,5 @@
-.parent-page {max-width:1672px;margin:auto;padding:110px clamp(16px,4vw,48px) 72px;color:var(--ink)}
+.parent-page,
+.parent-page.site-shell {max-width:1672px;margin:auto;padding:110px clamp(16px,4vw,48px) 72px;padding-block-start:110px;color:var(--ink)}
 .parent-page .site-header {color:var(--white)}
 .parent-title span,.parent-page small {background:white;border:1px solid var(--line);border-radius:100px;padding:8px 14px;font-size:14px}
 .parent-page .header-account-details small {background:transparent;border:0;border-radius:0;padding:0;font-size:11px}
@@ -80,6 +81,27 @@
 .dashboard-section [role="tabpanel"] > article h3 { font-size: 21px; }
 .dashboard-section .parent-title { align-items: center; }
 .dashboard-section .parent-title span { padding: 5px 11px; font-size: 12px; }
+.dashboard-section .parent-title .payment-status--pending { background: #fff4cc; border: 1px solid #e6ca70; color: #725100; }
+.dashboard-section .parent-title .payment-status--failed { background: #fde8e6; border: 1px solid #edb6af; color: #a4342a; }
+.dashboard-section .parent-title .payment-status--paid { background: #ebf3ef; border: 1px solid #cfe0d5; color: #245941; }
+.dashboard-section .parent-title .payment-status--neutral { background: #f2f2ef; border: 1px solid #d9dcd7; color: #4d5751; }
+.registration-status-group { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
+.dashboard-section .registration-title { align-items: flex-start; flex-wrap: wrap; gap: 12px 16px; }
+.registration-identity { min-width: 0; }
+.registration-payment-controls { display: flex; flex-direction: column; align-items: flex-end; gap: 10px; margin-left: auto; }
+.dashboard-section .parent-title .registration-summary { margin: 18px 0 0; color: #545c58; font-size: 18px; line-height: 1.45; }
+.registration-status-check { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 34px; margin: 0; padding: 0 11px; border: 1px solid #d5ded7; border-radius: 999px; background: #fff; color: #245941; font: inherit; font-size: 12px; font-weight: 650; line-height: 1.2; white-space: nowrap; cursor: pointer; transition: background-color 180ms ease, border-color 180ms ease, box-shadow 180ms ease, transform 180ms ease; }
+.registration-status-check:hover:not(:disabled) { background: #e3f1e8; border-color: #668e77; transform: translateY(-1px); }
+.registration-status-check:focus-visible { outline: 3px solid #72b48a; outline-offset: 3px; }
+.registration-status-check:disabled { opacity: .65; cursor: wait; }
+.registration-status-check .is-spinning { animation: registration-status-spin 900ms linear infinite; }
+.registration-retry-payment { display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-height: 42px; margin: 0; padding: 0 17px; border: 1px solid #245941; border-radius: 999px; background: #245941; color: #fff; font: inherit; font-size: 13px; font-weight: 650; cursor: pointer; transition: background-color 180ms ease, box-shadow 180ms ease, transform 180ms ease; }
+.registration-retry-payment:hover:not(:disabled) { background: #173d2b; box-shadow: 0 5px 13px rgb(36 89 65 / 19%); transform: translateY(-1px); }
+.registration-retry-payment:focus-visible { outline: 3px solid #72b48a; outline-offset: 3px; }
+.registration-retry-payment:disabled { opacity: .65; cursor: wait; }
+.registration-retry-payment .is-spinning { animation: registration-status-spin 900ms linear infinite; }
+@keyframes registration-status-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .registration-status-check .is-spinning, .registration-retry-payment .is-spinning { animation: none; } }
 .dashboard-section .parent-fields { gap: 10px 18px; margin: 14px 0; }
 .dashboard-section .parent-fields dt { font-size: 11px; }
 .dashboard-section .parent-fields dd { margin-top: 2px; font-size: 14px; }
@@ -158,8 +180,9 @@
 .child-card-actions .delete-action { border-color: #eedbd7; background: #fff8f6; color: #9c4038; }
 .child-card-actions .delete-action:hover { background: #a34239; color: #fff; box-shadow: 0 5px 12px rgb(163 66 57 / 20%); }
 .child-card-actions button:focus-visible { outline: 2px solid #245941; outline-offset: 3px; }
-.child-modal-backdrop { position: fixed; z-index: 1000; inset: 0; display: grid; place-items: center; padding: 20px; overflow-y: auto; background: rgb(15 28 22 / 52%); backdrop-filter: blur(3px); animation: child-modal-fade 180ms ease both; }
-.child-modal { width: min(100%, 480px); max-height: min(90vh, 760px); overflow-y: auto; padding: 26px; border: 1px solid #e3e8e2; border-radius: 20px; background: #fff; box-shadow: 0 24px 80px rgb(0 0 0 / 18%); color: #17241e; font-family: Arial, sans-serif; font-weight: 400; animation: child-modal-rise 220ms cubic-bezier(.22,1,.36,1) both; }
+.child-modal-backdrop { position: fixed; z-index: 1000; inset: 0; display: grid; place-items: center; padding: 20px; overflow-y: auto; scrollbar-width: none; background: rgb(15 28 22 / 52%); backdrop-filter: blur(3px); animation: child-modal-fade 180ms ease both; }
+.child-modal-backdrop::-webkit-scrollbar, .child-modal::-webkit-scrollbar { display: none; }
+.child-modal { width: min(100%, 480px); max-height: min(90vh, 760px); overflow-y: auto; scrollbar-width: none; padding: 26px; border: 1px solid #e3e8e2; border-radius: 20px; background: #fff; box-shadow: 0 24px 80px rgb(0 0 0 / 18%); color: #17241e; font-family: inherit; font-weight: 400; animation: child-modal-rise 220ms cubic-bezier(.22,1,.36,1) both; }
 .child-modal-top { display: flex; align-items: center; justify-content: space-between; gap: 16px; color: #397458; font-size: 12px; font-weight: 700; letter-spacing: .1em; }
 .child-modal-top button { display: grid; width: 36px; height: 36px; place-items: center; border: 1px solid #e4e8e3; border-radius: 50%; background: #f6f8f6; color: #283a30; cursor: pointer; }
 .child-modal h2 { margin: 12px 0 6px; font-size: clamp(25px, 4vw, 30px); font-weight: 400; line-height: 1.15; }
@@ -167,7 +190,7 @@
 .child-modal-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .child-modal-fields label { display: grid; gap: 6px; color: #3b4b40; font-size: 13px; font-weight: 600; }
 .child-modal-fields label:first-child, .child-modal-fields label:nth-child(3) { grid-column: 1 / -1; }
-.child-modal-fields input, .child-modal-fields select { width: 100%; min-height: 42px; padding: 8px 11px; border: 1px solid #d8dfd9; border-radius: 10px; outline: none; background: #fbfcfa; color: #15251c; font-family: Arial, sans-serif; font-size: 15px; font-weight: 400; }
+.child-modal-fields input, .child-modal-fields select { width: 100%; min-height: 42px; padding: 8px 11px; border: 1px solid #d8dfd9; border-radius: 10px; outline: none; background: #fbfcfa; color: #15251c; font: inherit; font-size: 15px; font-weight: 400; }
 .child-modal-fields input:focus, .child-modal-fields select:focus { border-color: #33795b; box-shadow: 0 0 0 3px rgb(51 121 91 / 14%); }
 .child-size-field, .child-choice-field { min-width: 0; margin: 0; padding: 0; border: 0; }
 .child-size-field { grid-column: 1 / -1; }

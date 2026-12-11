@@ -5,6 +5,7 @@ import { ACCESS_COOKIE, decodeAccessToken } from "@/lib/auth-session";
 import { parentDatabase } from "@/lib/parent-registrations";
 import { SHIRT_SIZES } from "@/lib/shirt-sizes";
 import { CHILD_GENDERS, normalizedChildGender } from "@/lib/child-gender";
+import { boundedJson, limited, sameOriginMutation } from "@/lib/payment-security";
 
 type Context = { params: Promise<{ id: string }> };
 
@@ -19,11 +20,13 @@ async function ownedChild(context: Context) {
 }
 
 export async function PATCH(request: Request, context: Context) {
+  if (!sameOriginMutation(request)) return NextResponse.json({ error: "Invalid request origin." }, { status: 403 });
   if (!decodeAccessToken((await cookies()).get(ACCESS_COOKIE)?.value)) return NextResponse.json({ error: "Your sign-in expired. Please try again." }, { status: 401 });
   const owned = await ownedChild(context);
   if (!owned) return NextResponse.json({ error: "Child profile not found." }, { status: 404 });
-  let body: Record<string, unknown>;
-  try { body = await request.json(); } catch { return NextResponse.json({ error: "Invalid profile details." }, { status: 400 }); }
+  if (!await limited(owned.db, "children-change", String(owned.filter.parentUserId), 60, 3600)) return NextResponse.json({ error: "Too many profile changes." }, { status: 429 });
+  const body = await boundedJson(request, 4096);
+  if (!body) return NextResponse.json({ error: "Invalid profile details." }, { status: 400 });
   const name = typeof body.name === "string" ? body.name.trim() : "";
   const school = typeof body.school === "string" ? body.school.trim() : "";
   const gender = typeof body.gender === "string" ? body.gender.trim() : "";
@@ -35,14 +38,15 @@ export async function PATCH(request: Request, context: Context) {
   }
   const update = { name, dateOfBirth, gender, school, shirtSize, updatedAt: new Date() };
   await owned.db.collection("children").updateOne(owned.filter, { $set: update });
-  await owned.db.collection("registrations").updateMany({ childId: owned.child._id, parentUserId: owned.filter.parentUserId }, { $set: { "childSnapshot.name": name, "childSnapshot.dateOfBirth": dateOfBirth, "childSnapshot.gender": gender, "childSnapshot.school": school, "childSnapshot.shirtSize": shirtSize, updatedAt: update.updatedAt } });
   return NextResponse.json({ child: { id: String(owned.child._id), name, dateOfBirth: dateOfBirth.toISOString(), gender, school, shirtSize } });
 }
 
 export async function DELETE(_request: Request, context: Context) {
+  if (!sameOriginMutation(_request)) return NextResponse.json({ error: "Invalid request origin." }, { status: 403 });
   if (!decodeAccessToken((await cookies()).get(ACCESS_COOKIE)?.value)) return NextResponse.json({ error: "Your sign-in expired. Please try again." }, { status: 401 });
   const owned = await ownedChild(context);
   if (!owned) return NextResponse.json({ error: "Child profile not found." }, { status: 404 });
+  if (!await limited(owned.db, "children-change", String(owned.filter.parentUserId), 60, 3600)) return NextResponse.json({ error: "Too many profile changes." }, { status: 429 });
   const registrations = owned.db.collection("registrations");
   const linked = await registrations.find({ childId: owned.child._id, parentUserId: owned.filter.parentUserId }).toArray();
   if (linked.length) {
