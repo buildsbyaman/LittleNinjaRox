@@ -3,7 +3,7 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createPortal } from "react-dom";
-import { ArrowDown, ArrowUp, ArrowUpDown, ArrowUpRight, Plus } from "lucide-react";
+import { AlertTriangle, ArrowDown, ArrowUp, ArrowUpDown, ArrowUpRight, Plus } from "lucide-react";
 import type {
   AdminCertificate,
   AdminChild,
@@ -33,6 +33,9 @@ import { useDialogFocus } from "@/components/use-dialog-focus";
 import { childDraft as makeChildDraft, emptyChildDraft, emptyManualRegistrationDraft, emptyRegistrationDraft, eventDraft as makeEventDraft, registrationDraft as makeRegistrationDraft, type ChildDraft, type EventDraft, type ManualRegistrationDraft, type RegistrationDraft } from "@/lib/admin-drafts";
 
 type AdminTab = "registrations" | "events" | "children" | "certificates" | "users" | "payments" | "analytics";
+
+// Frontend-only admin lock controlled entirely by NEXT_PUBLIC_ADMIN_LOCKED=true|false
+const ADMIN_LOCKED = process.env.NEXT_PUBLIC_ADMIN_LOCKED === "true";
 
 function adminSortIcon(selected: boolean, direction: "asc" | "desc") {
   if (!selected) return <ArrowUpDown size={13} aria-hidden="true" className="admin-sort-icon is-idle" />;
@@ -693,7 +696,7 @@ export function AdminDashboard({
     { id: "analytics", label: "Analytics" },
   ];
 
-  if (!data) {
+  if (!data && !ADMIN_LOCKED) {
     return (
       <section className="dashboard-section" aria-label="Admin portal">
         <article>
@@ -704,9 +707,20 @@ export function AdminDashboard({
     );
   }
 
+  const isTabLocked = ADMIN_LOCKED;
+
   return (
     <>
       <section className="dashboard-section" aria-label="Admin management">
+        {ADMIN_LOCKED && (
+          <div className="admin-capacity-banner" role="status">
+            <AlertTriangle size={18} aria-hidden="true" />
+            <p>
+              <strong>Low server capacity mode:</strong> The server is currently running at very low capacity, so admin operations are temporarily paused to keep the main site responsive.
+            </p>
+          </div>
+        )}
+
         <div className="dashboard-tabs" ref={tabsRef} role="tablist" aria-label="Admin sections">
           {tabs.map(({ id, label, count }) => (
             <button
@@ -724,7 +738,9 @@ export function AdminDashboard({
           ))}
         </div>
 
-        <div className="admin-toolbar">
+        <div className={`admin-lock-shell${isTabLocked ? " is-locked" : ""}`}>
+          <div className="admin-lock-content" aria-hidden={isTabLocked || undefined} inert={isTabLocked || undefined}>
+            <div className="admin-toolbar">
           <div className="admin-toolbar-filters">
             {active !== "analytics" && (
               <input
@@ -931,6 +947,22 @@ export function AdminDashboard({
               </div>
             )}
           </div>
+        </div>
+          </div>
+
+          {isTabLocked && (
+            <div className="admin-lock-overlay" role="region" aria-label="Low server capacity notice">
+              <div className="admin-lock-card">
+                <span className="admin-lock-icon" aria-hidden="true">
+                  <AlertTriangle size={22} />
+                </span>
+                <h3>Server running at low capacity</h3>
+                <p>
+                  The server is currently running at very low capacity and cannot handle admin operations reliably right now. These sections are temporarily paused to keep the main site fast and stable.
+                </p>
+              </div>
+            </div>
+          )}
         </div>
       </section>
 

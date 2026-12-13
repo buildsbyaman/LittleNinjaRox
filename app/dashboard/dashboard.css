@@ -5,6 +5,8 @@
 .parent-page .header-account-details small {background:transparent;border:0;border-radius:0;padding:0;font-size:11px}
 .parent-page .header-signout button {display:inline-flex;align-items:center;gap:7px;border:1px solid rgb(255 255 255 / 55%);border-radius:100px;padding:9px 16px;background:rgb(255 255 255 / 14%);color:#fff;font-size:13px;font-weight:500;letter-spacing:-.01em;line-height:1.2;backdrop-filter:blur(12px);cursor:pointer;transition:background-color 180ms ease,border-color 180ms ease,transform 180ms ease}
 .parent-page .header-signout button:hover {background:rgb(220 68 55 / 38%);border-color:rgb(255 185 180 / 85%);transform:translateY(-1px)}
+.parent-page .navigation .header-signout button {border-color:#d7dcd8;background:#fff;color:var(--ink);backdrop-filter:none}
+.parent-page .navigation .header-signout button:hover {background:#fdf2f1;border-color:#e4c6c2;color:#9c4038}
 .parent-title {display:flex;align-items:center;justify-content:space-between;gap:16px}
 .parent-banner {margin:24px 0 40px;padding:clamp(24px,5vw,64px);border-radius:24px;background:linear-gradient(90deg,#112822ec,#11282280),url('/intro-field-track.webp') center/cover;color:white}
 .parent-banner h1 {font-size:clamp(36px,6vw,68px);margin:12px 0;overflow-wrap:anywhere}

@@ -24,6 +24,47 @@ export function RetryPaymentButton({ registrationId }: { registrationId: string 
       if (!order.keyId || !order.orderId || !Number.isSafeInteger(order.amountMinor) || !await loadRazorpayScript() || !window.Razorpay) throw new Error("Could not open checkout. Please try again.");
 
       let paymentHandled = false;
+      let pollTimer: number | undefined;
+      let checkingStatus = false;
+      const stopPolling = () => {
+        if (pollTimer !== undefined) {
+          window.clearInterval(pollTimer);
+          pollTimer = undefined;
+        }
+        window.removeEventListener("focus", checkPaid);
+        document.removeEventListener("visibilitychange", onVisibility);
+      };
+      const checkPaid = async () => {
+        if (paymentHandled || checkingStatus) return;
+        checkingStatus = true;
+        try {
+          const res = await fetch("/api/payments/razorpay/status", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ registrationId, checkoutDismissed: false }),
+            cache: "no-store",
+          });
+          if (!res.ok) return;
+          const result = (await res.json()) as { state?: string };
+          if (result.state === "paid" && !paymentHandled) {
+            paymentHandled = true;
+            stopPolling();
+            checkout.close?.();
+            setBusy(false);
+            setDismissed(null);
+            notify("Payment confirmed. Your registration is ready.");
+            router.refresh();
+          }
+        } catch {
+          // Ignore transient polling errors while checkout is open
+        } finally {
+          checkingStatus = false;
+        }
+      };
+      const onVisibility = () => {
+        if (document.visibilityState === "visible") void checkPaid();
+      };
+
       const checkout = new window.Razorpay({
         key: order.keyId,
         order_id: order.orderId,
@@ -35,6 +76,7 @@ export function RetryPaymentButton({ registrationId }: { registrationId: string 
         theme: { color: "#245941" },
         handler: async payment => {
           paymentHandled = true;
+          stopPolling();
           try {
             const verified = await fetch("/api/payments/razorpay/verify", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(payment) });
             const result = await verified.json() as { ok?: boolean; error?: string };
@@ -48,6 +90,7 @@ export function RetryPaymentButton({ registrationId }: { registrationId: string 
           }
         },
         modal: { ondismiss: () => {
+          stopPolling();
           if (paymentHandled) return;
           setBusy(false);
           setDismissed("checking");
@@ -70,6 +113,9 @@ export function RetryPaymentButton({ registrationId }: { registrationId: string 
             }).catch(() => setDismissed("error"));
         } },
       });
+      pollTimer = window.setInterval(() => void checkPaid(), 10000);
+      window.addEventListener("focus", checkPaid);
+      document.addEventListener("visibilitychange", onVisibility);
       checkout.open();
     } catch (error) {
       setBusy(false);

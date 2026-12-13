@@ -283,6 +283,46 @@ export function EventRegisterButton({
       if (!loaded || !window.Razorpay) throw new Error("Could not load Razorpay checkout. Please try again.");
 
       let paymentHandled = false;
+      let pollTimer: number | undefined;
+      let checkingStatus = false;
+      const stopPolling = () => {
+        if (pollTimer !== undefined) {
+          window.clearInterval(pollTimer);
+          pollTimer = undefined;
+        }
+        window.removeEventListener("focus", checkPaid);
+        document.removeEventListener("visibilitychange", onVisibility);
+      };
+      const checkPaid = async () => {
+        if (paymentHandled || checkingStatus || !orderBody.registrationId) return;
+        checkingStatus = true;
+        try {
+          const res = await fetch("/api/payments/razorpay/status", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ registrationId: orderBody.registrationId, checkoutDismissed: false }),
+            cache: "no-store",
+          });
+          if (!res.ok) return;
+          const result = (await res.json()) as { state?: string };
+          if (result.state === "paid" && !paymentHandled) {
+            paymentHandled = true;
+            stopPolling();
+            rzp.close?.();
+            setBusy(false);
+            setRedirectSeconds(5);
+            setPaymentSuccess(true);
+          }
+        } catch {
+          // Ignore transient polling errors while checkout is open
+        } finally {
+          checkingStatus = false;
+        }
+      };
+      const onVisibility = () => {
+        if (document.visibilityState === "visible") void checkPaid();
+      };
+
       const rzp = new window.Razorpay({
         key: orderBody.keyId,
         amount: orderBody.amountMinor,
@@ -294,6 +334,7 @@ export function EventRegisterButton({
         theme: { color: "#245941" },
         handler: async (response) => {
           paymentHandled = true;
+          stopPolling();
           try {
             const verifyRes = await fetch("/api/payments/razorpay/verify", {
               method: "POST",
@@ -325,6 +366,7 @@ export function EventRegisterButton({
         },
         modal: {
           ondismiss: () => {
+            stopPolling();
             setBusy(false);
             if (!paymentHandled) {
               setPaymentCancelled(true);
@@ -341,6 +383,11 @@ export function EventRegisterButton({
         },
       });
       setOpen(false);
+      if (orderBody.registrationId) {
+        pollTimer = window.setInterval(() => void checkPaid(), 10000);
+        window.addEventListener("focus", checkPaid);
+        document.addEventListener("visibilitychange", onVisibility);
+      }
       rzp.open();
     } catch (cause) {
       notify(

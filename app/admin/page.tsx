@@ -20,7 +20,8 @@ export default async function AdminPage() {
   const allowed = await isAdminEmail(parent.email);
   if (!allowed) redirect("/dashboard");
 
-  const data = await loadAdminDashboardData().catch(() => null);
+  const adminLocked = process.env.NEXT_PUBLIC_ADMIN_LOCKED === "true";
+  const data = adminLocked ? null : await loadAdminDashboardData().catch(() => null);
 
   return (
     <main className="parent-page site-shell">

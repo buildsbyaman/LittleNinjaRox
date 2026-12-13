@@ -15,7 +15,7 @@ declare global {
         razorpay_signature: string;
       }) => void;
       modal?: { ondismiss?: () => void };
-    }) => { open: () => void };
+    }) => { open: () => void; close?: () => void };
   }
 }
 
