@@ -41,7 +41,7 @@ export function Introduction() {
           <br />
           <a href="/privacy-policy">How we use your Google sign-in information</a>
         </p>
-        <ArrowButton href="#reviews">See parent reviews</ArrowButton>
+        <ArrowButton href="#facilities">Explore activities</ArrowButton>
       </div>
       <div className="intro-side">
         <div className="intro-side-photo">

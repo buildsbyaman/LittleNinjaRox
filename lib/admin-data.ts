@@ -4,6 +4,8 @@ import { normalizedChildGender } from "@/lib/child-gender";
 import { certificateEvent, formatEventVenue, type CertificateDetails } from "@/lib/certificate-details";
 import { completePastEvents } from "@/lib/event-validation";
 import { mapStoredCategories, type EventCategoryRule } from "@/lib/event-categories";
+import { paymentDisplayState } from "@/lib/payment-security";
+import { parseGoogleMapsUrl } from "@/lib/event-location";
 
 function isoOrNull(value: unknown): string | null {
   if (!value) return null;
@@ -16,6 +18,8 @@ export type AdminRegistration = {
   id: string;
   eventId: string;
   eventName: string;
+  venue: string;
+  googleMapsUrl: string;
   childId: string | null;
   parentUserId: string | null;
   category: string;
@@ -59,6 +63,7 @@ export type AdminEvent = {
   name: string;
   description: string;
   venue: string;
+  googleMapsUrl: string;
   startsAt: string | null;
   endsAt: string | null;
   registrationOpensAt: string | null;
@@ -68,6 +73,7 @@ export type AdminEvent = {
   status: string;
   categories: EventCategoryRule[];
   certificateEnabled: boolean;
+  featured: boolean;
   certificateVisibleFrom: string | null;
   createdAt: string | null;
 };
@@ -160,6 +166,8 @@ export async function loadAdminDashboardData(): Promise<AdminDashboardData> {
       id: String(reg._id),
       eventId: reg.eventId ? String(reg.eventId) : "",
       eventName: String(ev?.name ?? reg.category ?? "Event"),
+      venue: formatEventVenue(ev?.venue ?? ev?.location),
+      googleMapsUrl: parseGoogleMapsUrl(ev?.googleMapsUrl) ?? "",
       childId: reg.childId ? String(reg.childId) : null,
       parentUserId: reg.parentUserId ? String(reg.parentUserId) : null,
       category: String(reg.category ?? ""),
@@ -188,7 +196,7 @@ export async function loadAdminDashboardData(): Promise<AdminDashboardData> {
         provider: String(pay.provider ?? ""),
         providerPaymentId: String(attempt?.providerPaymentId ?? pay.providerPaymentId ?? ""),
         providerOrderId: String(attempt?.providerOrderId ?? pay.providerOrderId ?? ""),
-        status: String(attempt?.state === "pending" && ["failed", "checkout_closed", "no_payment"].includes(attempt.lastPaymentStatus) ? attempt.lastPaymentStatus : attempt?.state ?? pay.status ?? ""),
+        status: paymentDisplayState(attempt, String(pay.status ?? "")),
         amount: typeof pay.amountMinor === "number" ? pay.amountMinor / 100 : 0,
         discountAmount: typeof pay.discountAmountMinor === "number" ? pay.discountAmountMinor / 100 : 0,
         couponCode: String(pay.couponCode ?? ""),
@@ -204,6 +212,7 @@ export async function loadAdminDashboardData(): Promise<AdminDashboardData> {
     name: String(ev.name ?? ""),
     description: String(ev.description ?? ""),
     venue: formatEventVenue(ev.venue ?? ev.location),
+    googleMapsUrl: parseGoogleMapsUrl(ev.googleMapsUrl) ?? "",
     startsAt: isoOrNull(ev.startsAt),
     endsAt: isoOrNull(ev.endsAt),
     registrationOpensAt: isoOrNull(ev.registrationOpensAt),
@@ -213,6 +222,7 @@ export async function loadAdminDashboardData(): Promise<AdminDashboardData> {
     status: String(ev.status ?? "draft"),
     categories: mapStoredCategories(ev.categories),
     certificateEnabled: Boolean(ev.certificatePolicy?.enabled),
+    featured: Boolean(ev.featured),
     certificateVisibleFrom: isoOrNull(ev.certificatePolicy?.visibleFrom),
     createdAt: isoOrNull(ev.createdAt),
   }));

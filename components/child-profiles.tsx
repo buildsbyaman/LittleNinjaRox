@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { Pencil, Trash2, X } from "lucide-react";
+import { Pencil, Trash2 } from "lucide-react";
 import { plainShirtSize, SHIRT_SIZES } from "@/lib/shirt-sizes";
 import { notify } from "@/components/action-toast";
 import { withMinimumRequestTime } from "@/lib/minimum-request-time";
@@ -16,7 +16,7 @@ function birthday(value: string) {
   return Number.isNaN(date.getTime()) ? "—" : new Intl.DateTimeFormat("en-IN", { day: "2-digit", month: "short", year: "numeric", timeZone: "UTC" }).format(date);
 }
 
-export function ChildProfiles({ children, onChildrenChange }: { children: ChildProfile[]; onChildrenChange: (children: ChildProfile[]) => void }) {
+export function ChildProfiles({ profiles: children, onChildrenChange }: { profiles: ChildProfile[]; onChildrenChange: (children: ChildProfile[]) => void }) {
   const [editor, setEditor] = useState<Editor>(null);
   const [draft, setDraft] = useState<ChildProfile | null>(null);
   const [busy, setBusy] = useState(false);

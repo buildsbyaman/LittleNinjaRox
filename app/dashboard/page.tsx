@@ -25,11 +25,11 @@ export default async function Dashboard() {
     <SiteHeader standalone initialAccount={{ name: parent.name, email: parent.email, picture: parent.picture }} signOutAction={async () => {
       "use server";
       const jar = await cookies();
-      await revokeRefreshToken(jar.get(REFRESH_COOKIE)?.value).catch(() => {});
+      await revokeRefreshToken(jar.get(REFRESH_COOKIE)?.value);
       jar.delete(ACCESS_COOKIE);
       jar.delete(REFRESH_COOKIE);
       redirect("/");
     }} />
     <section className="parent-banner"><div><p>Parent dashboard</p><h1>Welcome, {parent.name.split(" ")[0]}</h1><span>{parent.email}</span></div></section>
-    <DashboardTabs entries={entries} children={children} events={events} loadError={entries === null || children === null} /></main>;
+    <DashboardTabs entries={entries} profiles={children} events={events} loadError={entries === null || children === null} /></main>;
 }

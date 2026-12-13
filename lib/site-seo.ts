@@ -6,6 +6,7 @@ export const homeDescription =
 
 export const publicPages = {
   home: { path: "/", label: "Home", description: homeDescription },
+  events: { path: "/events", label: "Events", description: "Explore current and past LittleNinjaRox events for children." },
   privacy: {
     path: "/privacy-policy",
     label: "Privacy Policy",

@@ -4,7 +4,7 @@ import { ObjectId } from "mongodb";
 import { ACCESS_COOKIE, decodeAccessToken } from "@/lib/auth-session";
 import { parentDatabase } from "@/lib/parent-registrations";
 import { certificateEvent } from "@/lib/certificate-details";
-import { boundedJson, limited, sameOriginMutation } from "@/lib/payment-security";
+import { boundedJson, limited, sameOriginMutation } from "@/lib/request-security";
 
 export async function POST(request: Request) {
   if (!sameOriginMutation(request)) return NextResponse.json({ error: "Invalid request origin." }, { status: 403 });

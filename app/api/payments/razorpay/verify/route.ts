@@ -3,7 +3,8 @@ import { NextResponse } from "next/server";
 import { ObjectId } from "mongodb";
 import { ACCESS_COOKIE, decodeAccessToken } from "@/lib/auth-session";
 import { parentDatabase } from "@/lib/parent-registrations";
-import { boundedJson, limited, sameOriginMutation, validHmac } from "@/lib/payment-security";
+import { validHmac } from "@/lib/payment-security";
+import { boundedJson, limited, sameOriginMutation } from "@/lib/request-security";
 import { reconcilePayment } from "@/lib/payment-settlement";
 
 export async function POST(request: Request) {

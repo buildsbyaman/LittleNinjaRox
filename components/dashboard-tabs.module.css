@@ -1,0 +1,48 @@
+.statusCheck {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 34px;
+  margin: 0;
+  padding: 0 11px;
+  border: 1px solid #d5ded7;
+  border-radius: 999px;
+  background: #fff;
+  color: #245941;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 180ms ease, border-color 180ms ease, box-shadow 180ms ease, transform 180ms ease;
+}
+
+.statusCheck:hover:not(:disabled) {
+  background: #e3f1e8;
+  border-color: #668e77;
+  transform: translateY(-1px);
+}
+
+.statusCheck:focus-visible {
+  outline: 3px solid #72b48a;
+  outline-offset: 3px;
+}
+
+.statusCheck:disabled {
+  opacity: .65;
+  cursor: wait;
+}
+
+.spinner {
+  animation: spin 900ms linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner { animation: none; }
+}

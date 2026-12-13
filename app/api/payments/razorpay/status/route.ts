@@ -3,7 +3,9 @@ import { NextResponse } from "next/server";
 import { ObjectId } from "mongodb";
 import { ACCESS_COOKIE, decodeAccessToken } from "@/lib/auth-session";
 import { parentDatabase } from "@/lib/parent-registrations";
-import { boundedJson, fetchOrderPayments, limited, sameOriginMutation } from "@/lib/payment-security";
+import { observedOrderStatus, paymentDisplayState } from "@/lib/payment-security";
+import { boundedJson, limited, sameOriginMutation } from "@/lib/request-security";
+import { fetchOrderPayments } from "@/lib/razorpay-provider";
 import { reconcilePayment } from "@/lib/payment-settlement";
 
 export async function POST(request: Request) {
@@ -26,18 +28,17 @@ export async function POST(request: Request) {
     try {
       const providerPayments = await fetchOrderPayments(attempt.providerOrderId);
       for (const item of providerPayments) if (["captured", "refunded"].includes(item.status) || Number(item.amount_refunded) > 0) await reconcilePayment(db, attempt.providerOrderId, item.id, "parent-status");
-      if (providerPayments.length && providerPayments.every(item => item.status === "failed")) {
-        await db.collection("paymentAttempts").updateOne({ _id: attempt._id, state: "pending" }, { $set: { lastPaymentStatus: "failed", updatedAt: new Date() } });
-      } else if (providerPayments.some(item => item.status === "authorized")) {
-        await db.collection("paymentAttempts").updateOne({ _id: attempt._id, state: "pending" }, { $set: { lastPaymentStatus: "pending", updatedAt: new Date() } });
-      } else if (providerPayments.length === 0) {
+      const observedStatus = observedOrderStatus(providerPayments, checkoutDismissed);
+      if (observedStatus === "failed" || observedStatus === "pending") {
+        await db.collection("paymentAttempts").updateOne({ _id: attempt._id, state: "pending" }, { $set: { lastPaymentStatus: observedStatus, updatedAt: new Date() } });
+      } else if (observedStatus === "checkout_closed" || observedStatus === "no_payment") {
         await db.collection("paymentAttempts").updateOne(
           { _id: attempt._id, state: "pending", lastPaymentStatus: { $nin: checkoutDismissed ? ["failed", "pending"] : ["failed", "pending", "checkout_closed"] } },
-          { $set: { lastPaymentStatus: checkoutDismissed ? "checkout_closed" : "no_payment", updatedAt: new Date() } },
+          { $set: { lastPaymentStatus: observedStatus, updatedAt: new Date() } },
         );
       }
     } catch { return NextResponse.json({ state: "pending", error: "Could not check provider status. Try again later." }, { status: 503 }); }
   }
   const current = await db.collection("paymentAttempts").findOne({ _id: attempt._id });
-  return NextResponse.json({ state: current?.state === "pending" && ["failed", "checkout_closed", "no_payment"].includes(current.lastPaymentStatus) ? current.lastPaymentStatus : current?.state ?? "review" });
+  return NextResponse.json({ state: paymentDisplayState(current, "review") });
 }

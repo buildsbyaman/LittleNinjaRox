@@ -1,4 +1,3 @@
-import { ArrowUpRight } from "lucide-react";
 import { PhotoCrop } from "@/components/site/photo-crop";
 
 export function Experience() {
@@ -24,13 +23,6 @@ export function Experience() {
               </p>
             </div>
           </div>
-          <a
-            className="circle light-circle"
-            href="#contact"
-            aria-label="Explore our community"
-          >
-            <ArrowUpRight />
-          </a>
         </div>
         <div className="experience-small">
           <div className="stat-card">

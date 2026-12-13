@@ -1,0 +1,82 @@
+.page {
+  padding-bottom: 88px;
+}
+
+.intro {
+  display: flex;
+  align-items: flex-end;
+  min-height: clamp(320px, 42svh, 440px);
+  padding: calc(var(--header-height) + 24px) clamp(24px, 5vw, 82px) 38px;
+  border-radius: 0 0 var(--hero-radius) var(--hero-radius);
+  color: #fff;
+  background: linear-gradient(90deg, rgb(5 24 20 / 72%), rgb(5 24 20 / 14%)), url('/experience-court.webp') center / cover;
+}
+
+.intro h1 {
+  font-size: clamp(48px, 6vw, 84px);
+}
+
+.section {
+  padding: 34px 0 24px;
+  scroll-margin-top: calc(var(--header-height) + 20px);
+}
+
+.sectionHeading {
+  margin-bottom: 20px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+.sectionHeading h2 {
+  font-size: clamp(30px, 3vw, 42px);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+}
+
+.eventCard {
+  width: 100%;
+  min-width: 0;
+}
+
+.eventCard .eventPanel {
+  position: relative;
+  inset: auto;
+  width: 100%;
+  max-width: none;
+  height: auto;
+  margin: 0;
+}
+
+.eventCard .eventPanel h3 {
+  font-size: clamp(42px, 4vw, 70px);
+}
+
+.empty {
+  max-width: 560px;
+  padding: 32px;
+  border: 1px solid #e1e5e1;
+  border-radius: 20px;
+  background: #fff;
+}
+
+.empty svg { color: var(--green); }
+.empty h3 { margin: 16px 0 8px; font-size: 22px; }
+.empty p { color: #616a65; line-height: 1.6; }
+
+@media (max-width: 600px) {
+  .intro { min-height: 320px; padding: calc(var(--header-height) + 20px) 24px 32px; background-position: 62% center; }
+  .intro h1 { font-size: clamp(42px, 9vw, 60px); }
+  .eventCard .eventPanel h3 { font-size: clamp(32px, 8.5vw, 46px); }
+}
+
+@media (max-width: 380px) {
+  .page { padding-bottom: 48px; }
+  .intro { min-height: 280px; padding-inline: 16px; }
+  .section { padding-block: 24px 18px; }
+  .eventCard .eventPanel h3 { font-size: clamp(30px, 10vw, 38px); overflow-wrap: anywhere; }
+  .empty { padding: 22px 18px; }
+}

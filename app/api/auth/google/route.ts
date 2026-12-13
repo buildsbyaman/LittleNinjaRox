@@ -3,7 +3,8 @@ import { createAuthCookies, findOrCreateUser, verifyGoogleCredential } from "@/l
 import { isAdminEmail } from "@/lib/admin-auth";
 import { createHash } from "node:crypto";
 import { parentDatabase } from "@/lib/parent-registrations";
-import { boundedJson, ensurePaymentIndexes, limited, sameOriginMutation } from "@/lib/payment-security";
+import { ensurePaymentIndexes } from "@/lib/payment-security";
+import { boundedJson, limited, sameOriginMutation } from "@/lib/request-security";
 
 export async function POST(request: Request) {
   if (!sameOriginMutation(request)) return NextResponse.json({ error: "Invalid request origin." }, { status: 403 });

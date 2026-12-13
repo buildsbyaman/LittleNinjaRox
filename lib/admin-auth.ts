@@ -1,7 +1,7 @@
 import { cookies } from "next/headers";
 import { ACCESS_COOKIE, decodeAccessToken, type AuthUser } from "@/lib/auth-session";
 import { parentDatabase } from "@/lib/parent-registrations";
-import { limited, sameOriginMutation } from "@/lib/payment-security";
+import { limited, sameOriginMutation } from "@/lib/request-security";
 
 export function normalizeEmail(email: string) {
   return email.trim().toLowerCase();

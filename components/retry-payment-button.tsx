@@ -4,8 +4,9 @@ import { useState } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { CreditCard, LoaderCircle } from "lucide-react";
-import { loadRazorpayScript } from "./event-register-button";
+import { loadRazorpayScript } from "@/lib/razorpay-checkout";
 import { notify } from "./action-toast";
+import styles from "./retry-payment-button.module.css";
 
 export function RetryPaymentButton({ registrationId }: { registrationId: string }) {
   const router = useRouter();
@@ -77,7 +78,7 @@ export function RetryPaymentButton({ registrationId }: { registrationId: string 
   }
 
   return <>
-    <button type="button" className="registration-retry-payment" onClick={() => void retry()} disabled={busy} aria-busy={busy} aria-label={busy ? "Opening payment checkout" : "Retry payment"}>{busy ? <LoaderCircle size={17} aria-hidden="true" className="is-spinning" /> : <CreditCard size={17} aria-hidden="true" />}Retry payment</button>
+    <button type="button" className={styles.button} onClick={() => void retry()} disabled={busy} aria-busy={busy} aria-label={busy ? "Opening payment checkout" : "Retry payment"}>{busy ? <LoaderCircle size={17} aria-hidden="true" className={styles.spinner} /> : <CreditCard size={17} aria-hidden="true" />}Retry payment</button>
     {dismissed && createPortal(<div className="child-modal-backdrop"><section className="child-modal" role="dialog" aria-modal="true" aria-labelledby="retry-payment-dismissed-title" aria-describedby="retry-payment-dismissed-description">
       <h2 id="retry-payment-dismissed-title">{dismissed === "checking" ? "Checking payment status" : dismissed === "error" ? "Status check unavailable" : "Checkout closed"}</h2>
       <p id="retry-payment-dismissed-description">{dismissed === "checking" ? "Checking with Razorpay before updating your registration…" : dismissed === "error" ? "Checkout closed, but we could not confirm the latest payment status. Refresh it before trying again, especially if money was deducted." : "No new payment was confirmed. Your registration is still incomplete. You can retry whenever you’re ready."}</p>

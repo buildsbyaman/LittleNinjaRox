@@ -2,10 +2,11 @@
 
 import Script from "next/script";
 import { notify } from "@/components/action-toast";
-import { PENDING_REGISTER_EVENT_KEY } from "@/components/event-register-button";
+import { PENDING_REGISTER_EVENT_KEY } from "@/lib/registration-intent";
 import { useCallback, useEffect, useState } from "react";
 import { LoaderCircle, X } from "lucide-react";
 import { withMinimumRequestTime } from "@/lib/minimum-request-time";
+import styles from "./sign-in-prompt.module.css";
 
 type SignedInUser = { email: string; name: string; picture?: string };
 type GoogleCredentialResponse = { credential?: string };
@@ -37,8 +38,12 @@ export function SignInPrompt() {
     const handleOpen = () => setOpen(true);
     window.addEventListener("little-ninja-open-signin", handleOpen);
     if (new URLSearchParams(window.location.search).has("signin")) {
-      setOpen(true);
+      const timer = window.setTimeout(handleOpen, 0);
       window.history.replaceState(null, "", window.location.pathname + window.location.hash);
+      return () => {
+        window.clearTimeout(timer);
+        window.removeEventListener("little-ninja-open-signin", handleOpen);
+      };
     }
     return () => window.removeEventListener("little-ninja-open-signin", handleOpen);
   }, []);
@@ -203,8 +208,8 @@ export function SignInPrompt() {
           <div className="signin-google-slot">
             <div id="google-header-login" hidden={loading || !ready} />
             {(loading || !ready) && (
-              <span className="signin-status" role="status">
-                {loading ? <><LoaderCircle size={18} className="signin-status-spinner" aria-hidden="true" /><span className="sr-only">Signing in…</span></> : "Loading Google Sign-In…"}
+              <span className={styles.status} role="status">
+                {loading ? <><LoaderCircle size={18} className={styles.statusSpinner} aria-hidden="true" /><span className="sr-only">Signing in…</span></> : "Loading Google Sign-In…"}
               </span>
             )}
           </div>

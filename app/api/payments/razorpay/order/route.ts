@@ -5,7 +5,10 @@ import { ObjectId } from "mongodb";
 import { ACCESS_COOKIE, decodeAccessToken } from "@/lib/auth-session";
 import { parentDatabase } from "@/lib/parent-registrations";
 import { resolveEventCategory } from "@/lib/event-categories";
-import { boundedJson, ensurePaymentIndexes, limited, MAX_CHILDREN_PER_ORDER, MAX_RAZORPAY_AMOUNT_MINOR, providerCredentials, sameOriginMutation, validFeeMinor } from "@/lib/payment-security";
+import { ensurePaymentIndexes, MAX_CHILDREN_PER_ORDER, MAX_RAZORPAY_AMOUNT_MINOR, validFeeMinor } from "@/lib/payment-security";
+import { boundedJson, limited, sameOriginMutation } from "@/lib/request-security";
+import { createProviderOrder, providerConfigured } from "@/lib/razorpay-provider";
+import { isValidMobileNumber } from "@/lib/mobile-number";
 
 export async function POST(request: Request) {
   if (!sameOriginMutation(request)) return NextResponse.json({ error: "Invalid request origin." }, { status: 403 });
@@ -25,8 +28,7 @@ export async function POST(request: Request) {
   const consentMedical = body.consentMedical === true;
   const consentPhotos = body.consentPhotos === true;
   if (!ObjectId.isValid(eventIdStr) || !childIdStrs.length || childIdStrs.some(id => !ObjectId.isValid(id))) return NextResponse.json({ error: "Select a valid event and child." }, { status: 400 });
-  const cleanedPhone = guardianPhone.replace(/[\s\-().]/g, "");
-  if ((!/^(?:\+?91)?[6-9]\d{9}$/.test(cleanedPhone) && !/^\+[1-9]\d{7,14}$/.test(cleanedPhone)) || medicalNotes.length > 2000) return NextResponse.json({ error: "Invalid guardian details." }, { status: 400 });
+  if (!isValidMobileNumber(guardianPhone) || medicalNotes.length > 2000) return NextResponse.json({ error: "Invalid guardian details." }, { status: 400 });
   if (!consentParticipation || !consentMedical) return NextResponse.json({ error: "Required consents are missing." }, { status: 400 });
 
   const db = await parentDatabase();
@@ -53,14 +55,12 @@ export async function POST(request: Request) {
   if (activeIds.length) {
     if (activeIds.length !== 1 || !ObjectId.isValid(activeIds[0])) return NextResponse.json({ error: "An earlier registration needs review." }, { status: 409 });
     const active = await db.collection<PaymentAttempt>("paymentAttempts").findOne({ _id: new ObjectId(activeIds[0]), parentUserId, eventId });
-    const sameChildren = active?.childIds?.length === childIds.length && childIds.every(id => active.childIds.some((other: ObjectId) => String(other) === String(id)));
-    const sameDetails = existingRegs.every(reg => reg.guardianSnapshot?.phone === guardianPhone && reg.guardianSnapshot?.relationship === relationship && reg.medicalNotes === medicalNotes && reg.consents?.participation === consentParticipation && reg.consents?.medical === consentMedical && reg.consents?.photos === consentPhotos);
-    if (active?.state === "pending" && active.providerOrderId && sameChildren && sameDetails && active.amountMinor === totalFeeMinor && existingRegs.length === childIds.length) {
-      return NextResponse.json({ keyId: process.env.RAZORPAY_KEY_ID, orderId: active.providerOrderId, amountMinor: totalFeeMinor, currency: "INR", registrationId: String(active.registrationIds[0]), registrationIds: active.registrationIds.map(String), eventName: String(event.name ?? "LittleNinjaRox Event"), prefill: { name: user.name, email: user.email, contact: guardianPhone }, attemptId: String(active._id) });
+    if (active?.state === "pending") {
+      return NextResponse.json({ code: "PAYMENT_PENDING", error: "Payment pending. Check it in Registrations on your dashboard." }, { status: 409 });
     }
     return NextResponse.json({ error: "An earlier payment is pending. Check its status before retrying." }, { status: 409 });
   }
-  if (totalFeeMinor > 0 && !providerCredentials()) return NextResponse.json({ error: "Online payments are unavailable." }, { status: 503 });
+  if (totalFeeMinor > 0 && !providerConfigured()) return NextResponse.json({ error: "Online payments are unavailable." }, { status: 503 });
 
   const attemptId = new ObjectId();
   const registrationIds: ObjectId[] = [];
@@ -93,12 +93,9 @@ export async function POST(request: Request) {
   } finally { await session.endSession(); }
   if (totalFeeMinor === 0) return NextResponse.json({ free: true, registrationId: String(registrationIds[0]), registrationIds: registrationIds.map(String) });
 
-  let order: { id?: string; amount?: number; currency?: string };
+  let order: { id: string; amount: number; currency: string; status: string };
   try {
-    const response = await fetch("https://api.razorpay.com/v1/orders", { method: "POST", headers: { authorization: providerCredentials()!, "content-type": "application/json" }, body: JSON.stringify({ amount: totalFeeMinor, currency: "INR", receipt: `reg_${String(attemptId)}`, notes: { attemptId: String(attemptId) } }), signal: AbortSignal.timeout(8000) });
-    if (!response.ok) throw new Error("Provider order request failed");
-    order = await response.json();
-    if (!order.id || !/^order_[A-Za-z0-9]{6,64}$/.test(order.id) || order.amount !== totalFeeMinor || order.currency !== "INR") throw new Error("Provider order mismatch");
+    order = await createProviderOrder(String(attemptId), totalFeeMinor);
   } catch {
     await db.collection<PaymentAttempt>("paymentAttempts").updateOne({ _id: attemptId, state: "creating" }, { $set: { state: "failed", updatedAt: new Date() }, $push: { history: { state: "failed", at: new Date(), source: "provider" } } });
     await db.collection("registrations").updateMany({ _id: { $in: registrationIds }, activeAttemptId: attemptId, status: "pending" }, { $unset: { activeAttemptId: "" } });

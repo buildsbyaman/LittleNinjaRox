@@ -42,7 +42,10 @@ export function Training() {
           url: "https://www.littleninjarox.in",
         })
         .then(() => notify("Page shared successfully."))
-        .catch(() => {});
+        .catch((error) => {
+          if (error instanceof DOMException && error.name === "AbortError") return;
+          notify("Could not share the page. Please try again.", "error");
+        });
     } else if (navigator.clipboard) {
       navigator.clipboard
         .writeText("https://www.littleninjarox.in")
@@ -92,68 +95,10 @@ export function Training() {
               </span>
             ))}
           </h2>
-          <div className="refer-card">
-            <strong>Celebrate every step</strong>
-            <div>
-              <button onClick={share}>
-                <Share2 size={15} />
-                {copied ? "Link copied" : "Share with family"}
-              </button>
-              <span
-                className={`refer-emblem ${copied ? "is-copied" : ""}`}
-                aria-hidden="true"
-              >
-                <svg
-                  viewBox="0 0 112 46"
-                  fill="none"
-                  xmlns="http://www.w3.org/2000/svg"
-                >
-                  <path
-                    className="refer-arc"
-                    d="M14 34C31 34 36 16 56 16C74 16 79 26 96 10"
-                    stroke="rgba(255,255,255,0.28)"
-                    strokeWidth="1.75"
-                    strokeDasharray="3.5 3.5"
-                    strokeLinecap="round"
-                  />
-                  <rect
-                    className="refer-step refer-step-1"
-                    x="4"
-                    y="26"
-                    width="22"
-                    height="14"
-                    rx="7"
-                    fill="var(--green)"
-                  />
-                  <rect
-                    className="refer-step refer-step-2"
-                    x="36"
-                    y="16"
-                    width="26"
-                    height="14"
-                    rx="7"
-                    fill="var(--terracotta)"
-                  />
-                  <rect
-                    className="refer-step refer-step-3"
-                    x="72"
-                    y="6"
-                    width="28"
-                    height="14"
-                    rx="7"
-                    fill="#f4eee9"
-                  />
-                  <circle cx="15" cy="33" r="2.2" fill="#fff" />
-                  <circle cx="49" cy="23" r="2.2" fill="#fff" />
-                  <path
-                    className="refer-spark"
-                    d="M86 9.5L87.2 12.1L89.8 13.3L87.2 14.5L86 17.1L84.8 14.5L82.2 13.3L84.8 12.1L86 9.5Z"
-                    fill="var(--ink)"
-                  />
-                </svg>
-              </span>
-            </div>
-          </div>
+          <button className="training-share-button" type="button" onClick={share}>
+            <Share2 size={18} aria-hidden="true" />
+            {copied ? "Link copied" : "Share with family"}
+          </button>
         </div>
         <div>
           <div className="training-card">
