@@ -1,4 +1,4 @@
-import { boundedJson } from "@/lib/payment-security";
+import { boundedJson } from "@/lib/request-security";
 import { NextResponse } from "next/server";
 import { ObjectId } from "mongodb";
 import { getAuthenticatedAdmin } from "@/lib/admin-auth";

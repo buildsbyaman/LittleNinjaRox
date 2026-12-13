@@ -1,4 +1,4 @@
-import { boundedJson } from "@/lib/payment-security";
+import { boundedJson } from "@/lib/request-security";
 import { NextResponse } from "next/server";
 import { getAuthenticatedAdmin, normalizeEmail } from "@/lib/admin-auth";
 import { parentDatabase } from "@/lib/parent-registrations";

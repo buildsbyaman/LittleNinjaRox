@@ -1,6 +1,7 @@
 import type { PaymentAttempt } from "./payment-security";
 import { ObjectId, type Db } from "mongodb";
-import { classifyProviderPayment, ensurePaymentIndexes, fetchProviderPayment, type ProviderPayment } from "./payment-security";
+import { classifyProviderPayment, ensurePaymentIndexes, type ProviderPayment } from "./payment-security";
+import { fetchProviderPayment } from "./razorpay-provider";
 
 type Outcome = "paid" | "pending" | "review" | "refunded" | "failed";
 
@@ -9,12 +10,30 @@ export async function reconcilePayment(db: Db, orderId: string, paymentId: strin
   const attempt = await db.collection<PaymentAttempt>("paymentAttempts").findOne({ providerOrderId: orderId });
   if (!attempt) return "review";
   const payment = await fetchProviderPayment(paymentId);
-  const providerState = classifyProviderPayment(attempt as { providerOrderId: string; amountMinor: number; currency: string }, payment);
+  if (attempt.providerPaymentId && attempt.providerPaymentId !== paymentId && payment.id === paymentId && payment.order_id === orderId) {
+    await db.collection("paymentAnomalies").updateOne(
+      { attemptId: attempt._id, paymentId },
+      { $setOnInsert: { orderId, reason: "other_payment_on_order", createdAt: new Date() } },
+      { upsert: true },
+    );
+    return "review";
+  }
+  const providerState = classifyProviderPayment(attempt as { providerOrderId: string; amountMinor: number; currency: string; providerPaymentId?: string }, payment);
   if (payment.id !== paymentId || providerState === "mismatch") {
     await db.collection<PaymentAttempt>("paymentAttempts").updateOne({ _id: attempt._id, state: { $nin: ["paid", "refunded"] } }, { $set: { state: "review", reviewReason: "provider_mismatch", updatedAt: new Date() }, $push: { history: { state: "review", source, at: new Date(), reason: "provider_mismatch" } } });
     return "review";
   }
-  if (providerState === "refunded") return applyRefund(db, attempt._id, payment, source);
+  if (providerState === "refunded") {
+    if (!attempt.providerPaymentId) {
+      await db.collection("paymentAnomalies").updateOne(
+        { attemptId: attempt._id, paymentId },
+        { $setOnInsert: { orderId, reason: "unlinked_refund", createdAt: new Date() } },
+        { upsert: true },
+      );
+      return "pending";
+    }
+    return applyRefund(db, attempt._id, payment, source);
+  }
   if (providerState !== "paid") return "pending";
   if (attempt.state === "paid" && attempt.providerPaymentId === paymentId) return "paid";
   const session = db.client.startSession();
@@ -57,6 +76,15 @@ async function applyRefund(db: Db, attemptId: ObjectId, payment: ProviderPayment
     await session.withTransaction(async () => {
       const attempt = await db.collection<PaymentAttempt>("paymentAttempts").findOne({ _id: attemptId }, { session });
       if (!attempt) throw new Error("Payment attempt missing");
+      if (attempt.providerPaymentId && attempt.providerPaymentId !== payment.id) {
+        await db.collection("paymentAnomalies").updateOne(
+          { attemptId, paymentId: payment.id },
+          { $setOnInsert: { orderId: attempt.providerOrderId, reason: "unrelated_refund", createdAt: new Date() } },
+          { upsert: true, session },
+        );
+        outcome = "review";
+        return;
+      }
       const full = Number(payment.amount_refunded) >= attempt.amountMinor;
       if (attempt.state === "refunded" && full) { outcome = "refunded"; return; }
       const now = new Date();

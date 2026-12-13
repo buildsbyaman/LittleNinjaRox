@@ -6,9 +6,11 @@ import { SiteFooter } from "./site-footer";
 export function SiteLayout({
   children,
   standalone = false,
+  withSignIn = false,
 }: {
   children: ReactNode;
   standalone?: boolean;
+  withSignIn?: boolean;
 }) {
   return (
     <main className="site-shell">
@@ -16,7 +18,7 @@ export function SiteLayout({
       <span className="section-anchor" id="top" />
       {children}
       <SiteFooter standalone={standalone} />
-      {!standalone && <SignInPrompt />}
+      {(!standalone || withSignIn) && <SignInPrompt />}
     </main>
   );
 }

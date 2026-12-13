@@ -4,14 +4,14 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { CheckCircle2, CircleAlert, X } from "lucide-react";
 
-type Toast = { message: string; tone: "success" | "error" };
+type Toast = { message: string; tone: "success" | "error"; action?: { label: string; href: string } };
 type ActiveToast = Toast & { id: number };
 const eventName = "little-ninja-toast";
 const flashKey = "little-ninja-flash";
 const EXIT_MS = 240;
 
-export function notify(message: string, tone: Toast["tone"] = "success") {
-  window.dispatchEvent(new CustomEvent<Toast>(eventName, { detail: { message, tone } }));
+export function notify(message: string, tone: Toast["tone"] = "success", action?: Toast["action"]) {
+  window.dispatchEvent(new CustomEvent<Toast>(eventName, { detail: { message, tone, action } }));
 }
 
 export function notifyAfterNavigation(message: string, tone: Toast["tone"] = "success") {
@@ -55,13 +55,17 @@ export function ActionToast() {
     const flash = sessionStorage.getItem(flashKey);
     if (flash) {
       sessionStorage.removeItem(flashKey);
-      try { showToast(JSON.parse(flash) as Toast); } catch { /* Ignore invalid saved feedback. */ }
+      try {
+        const saved = JSON.parse(flash) as Toast;
+        const timer = window.setTimeout(() => showToast(saved), 0);
+        return () => window.clearTimeout(timer);
+      } catch { /* Ignore invalid saved feedback. */ }
     }
   }, [pathname, showToast]);
 
   useEffect(() => {
     if (!toast || leaving) return;
-    const timer = window.setTimeout(dismiss, 4500);
+    const timer = window.setTimeout(dismiss, toast.action ? 8000 : 4500);
     return () => window.clearTimeout(timer);
   }, [toast, leaving, dismiss]);
 
@@ -72,7 +76,7 @@ export function ActionToast() {
   return <div className="action-toast-region" role="status" aria-live="polite" aria-atomic="true">
     {toast && <div key={toast.id} className={`action-toast action-toast-${toast.tone}${leaving ? " is-leaving" : ""}`}>
       {toast.tone === "success" ? <CheckCircle2 size={19} /> : <CircleAlert size={19} />}
-      <span>{toast.message}</span>
+      <span className="action-toast-content">{toast.message}{toast.action && <a href={toast.action.href}>{toast.action.label}</a>}</span>
       <button type="button" aria-label="Dismiss notification" onClick={dismiss}><X size={16} /></button>
     </div>}
   </div>;

@@ -3,7 +3,9 @@ import { NextResponse } from "next/server";
 import { ObjectId } from "mongodb";
 import { ACCESS_COOKIE, decodeAccessToken } from "@/lib/auth-session";
 import { parentDatabase } from "@/lib/parent-registrations";
-import { boundedJson, fetchOrderPayments, fetchProviderOrder, limited, sameOriginMutation } from "@/lib/payment-security";
+import { classifyRetryOrder } from "@/lib/payment-security";
+import { boundedJson, limited, sameOriginMutation } from "@/lib/request-security";
+import { fetchOrderPayments, fetchProviderOrder } from "@/lib/razorpay-provider";
 import { reconcilePayment } from "@/lib/payment-settlement";
 
 export async function POST(request: Request) {
@@ -25,10 +27,11 @@ export async function POST(request: Request) {
   if (!event || event.status !== "open" || (event.registrationClosesAt && new Date(event.registrationClosesAt) < now) || (event.endsAt && new Date(event.endsAt) <= now)) return NextResponse.json({ error: "This event is no longer open for payment. Contact support." }, { status: 409 });
   try {
     const [order, payments] = await Promise.all([fetchProviderOrder(attempt.providerOrderId), fetchOrderPayments(attempt.providerOrderId)]);
-    if (order.id !== attempt.providerOrderId || order.amount !== attempt.amountMinor || order.currency !== attempt.currency) return NextResponse.json({ error: "Payment order needs review. Contact support." }, { status: 409 });
+    const eligibility = classifyRetryOrder({ providerOrderId: attempt.providerOrderId, amountMinor: attempt.amountMinor, currency: attempt.currency }, order, payments);
+    if (eligibility === "mismatch") return NextResponse.json({ error: "Payment order needs review. Contact support." }, { status: 409 });
     for (const payment of payments) if (["captured", "refunded"].includes(payment.status) || Number(payment.amount_refunded) > 0) await reconcilePayment(db, attempt.providerOrderId, payment.id, "parent-retry");
-    if (order.status === "paid" || payments.some(payment => ["captured", "refunded", "authorized", "created"].includes(payment.status) || Number(payment.amount_refunded) > 0)) return NextResponse.json({ error: "A payment may already be processing. Refresh its status before retrying." }, { status: 409 });
-    if (!["created", "attempted"].includes(order.status) || payments.some(payment => payment.status !== "failed")) return NextResponse.json({ error: "Payment order needs review. Contact support." }, { status: 409 });
+    if (eligibility === "processing") return NextResponse.json({ error: "A payment may already be processing. Refresh its status before retrying." }, { status: 409 });
+    if (eligibility === "review") return NextResponse.json({ error: "Payment order needs review. Contact support." }, { status: 409 });
     const current = await db.collection("paymentAttempts").findOne({ _id: attempt._id, parentUserId });
     if (current?.state !== "pending" || !["no_payment", "checkout_closed", "failed"].includes(current.lastPaymentStatus)) return NextResponse.json({ error: "Payment status changed. Refresh before retrying." }, { status: 409 });
     return NextResponse.json({ keyId: process.env.RAZORPAY_KEY_ID, orderId: attempt.providerOrderId, amountMinor: attempt.amountMinor, currency: attempt.currency, registrationId, eventName: String(event.name ?? "LittleNinjaRox Event"), prefill: { name: user.name, email: user.email, contact: String(registration.guardianSnapshot?.phone ?? "") } });

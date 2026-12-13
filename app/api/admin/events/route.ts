@@ -1,10 +1,11 @@
-import { boundedJson } from "@/lib/payment-security";
+import { boundedJson } from "@/lib/request-security";
 import { NextResponse } from "next/server";
 import { getAuthenticatedAdmin } from "@/lib/admin-auth";
 import { parentDatabase } from "@/lib/parent-registrations";
-import { parseEventDate, validateEventDates } from "@/lib/event-validation";
+import { parseEventDate, startOfTomorrowIST, validateEventDates } from "@/lib/event-validation";
 import { normalizeEventCategories } from "@/lib/event-categories";
 import { parseAdminFee } from "@/lib/payment-security";
+import { parseGoogleMapsUrl } from "@/lib/event-location";
 
 const EVENT_STATUSES = ["draft", "open", "closed", "completed", "archived"] as const;
 
@@ -20,15 +21,18 @@ export async function POST(request: Request) {
   try { const parsed = await boundedJson(request, 16384); if (!parsed) throw new Error("Invalid body"); body = parsed; } catch { return NextResponse.json({ error: "Invalid event payload." }, { status: 400 }); }
 
   const name = typeof body.name === "string" ? body.name.trim() : "";
+  const venue = typeof body.venue === "string" ? body.venue.trim() : "";
+  const googleMapsUrl = parseGoogleMapsUrl(body.googleMapsUrl);
   const slug = slugify(name);
   const status = typeof body.status === "string" ? body.status.trim() : "draft";
   if (!name || !slug || !EVENT_STATUSES.includes(status as (typeof EVENT_STATUSES)[number])) {
     return NextResponse.json({ error: "Provide a valid event name and status." }, { status: 400 });
   }
+  if (!venue || !googleMapsUrl) return NextResponse.json({ error: "Enter an event venue and a valid HTTPS Google Maps link." }, { status: 400 });
 
   const feeMinor = parseAdminFee(body.fee);
   if (feeMinor === null) {
-    return NextResponse.json({ error: "Enter a valid registration fee (0 or higher)." }, { status: 400 });
+    return NextResponse.json({ error: "Enter ₹0 for a free event or a registration fee of at least ₹1.00." }, { status: 400 });
   }
 
   const startsAt = parseEventDate(body.startsAt);
@@ -47,17 +51,16 @@ export async function POST(request: Request) {
   if (duplicate) return NextResponse.json({ error: "An event with this slug already exists." }, { status: 409 });
 
   const now = new Date();
-  const startOfToday = new Date(now);
-  startOfToday.setUTCHours(0, 0, 0, 0);
   const effectiveStatus =
-    endsAt && endsAt < startOfToday && (status === "draft" || status === "open" || status === "closed")
+    endsAt && endsAt < startOfTomorrowIST(now) && (status === "open" || status === "closed")
       ? "completed"
       : status;
   const doc = {
     slug,
     name,
     description: typeof body.description === "string" ? body.description.trim() : "",
-    venue: typeof body.venue === "string" ? body.venue.trim() : "",
+    venue,
+    googleMapsUrl,
     feeMinor,
     startsAt,
     endsAt,
@@ -83,6 +86,7 @@ export async function POST(request: Request) {
       name: doc.name,
       description: doc.description,
       venue: doc.venue,
+      googleMapsUrl: doc.googleMapsUrl,
       startsAt: doc.startsAt?.toISOString() ?? null,
       endsAt: doc.endsAt?.toISOString() ?? null,
       registrationOpensAt: doc.registrationOpensAt?.toISOString() ?? null,

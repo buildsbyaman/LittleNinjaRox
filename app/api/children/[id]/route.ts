@@ -5,7 +5,7 @@ import { ACCESS_COOKIE, decodeAccessToken } from "@/lib/auth-session";
 import { parentDatabase } from "@/lib/parent-registrations";
 import { SHIRT_SIZES } from "@/lib/shirt-sizes";
 import { CHILD_GENDERS, normalizedChildGender } from "@/lib/child-gender";
-import { boundedJson, limited, sameOriginMutation } from "@/lib/payment-security";
+import { boundedJson, limited, sameOriginMutation } from "@/lib/request-security";
 
 type Context = { params: Promise<{ id: string }> };
 

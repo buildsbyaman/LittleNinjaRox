@@ -1,6 +1,6 @@
 import { createHash, createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import { MongoClient, ObjectId } from "mongodb";
-import { limited } from "./payment-security";
+import { limited } from "./request-security";
 import { shouldRevokeRefreshFamily } from "./refresh-reuse";
 
 export const ACCESS_COOKIE = "little_ninja_rox_access";

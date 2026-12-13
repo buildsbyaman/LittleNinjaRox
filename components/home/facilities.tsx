@@ -46,9 +46,9 @@ export function Facilities() {
             <div className="facility-info">
               <span className="tag tag-white">All welcome</span>
               <a
-                href="#reviews"
+                href="#experience"
                 className="circle dark"
-                aria-label={`Read reviews about ${item.label}`}
+                aria-label={`Explore what kids gain from ${item.label}`}
               >
                 <ArrowUpRight size={18} />
               </a>

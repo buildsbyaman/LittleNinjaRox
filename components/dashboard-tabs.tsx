@@ -2,16 +2,18 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowUpRight, Award, CalendarDays, Download, Eye, Mail, MapPin, MessageCircle, RefreshCw } from "lucide-react";
+import { ArrowUpRight, Award, CalendarDays, Download, Eye, Mail, MessageCircle, RefreshCw } from "lucide-react";
 import { ChildProfiles, type ChildProfile } from "./child-profiles";
 import { normalizedChildGender } from "@/lib/child-gender";
 import type { CertificateDetails } from "@/lib/certificate-details";
-import type { OpenEvent } from "@/lib/parent-registrations";
+import type { OpenEvent, parentRegistrations } from "@/lib/parent-registrations";
 import { notify } from "./action-toast";
 import { EventRegisterButton } from "./event-register-button";
 import { RetryPaymentButton } from "./retry-payment-button";
+import { EventLocation } from "./event-location";
+import styles from "./dashboard-tabs.module.css";
 
-type Entry = Record<string, any>;
+type Entry = Awaited<ReturnType<typeof parentRegistrations>>[number];
 type Tab = "registrations" | "children" | "certificates" | "events" | "support";
 
 function paymentStatusTone(value: unknown): "pending" | "failed" | "paid" | "neutral" {
@@ -103,15 +105,19 @@ function displayEventDates(startsAt: string | null, endsAt: string | null) {
   const end = displayDate(endsAt);
   return start === end ? start : `${start} – ${end}`;
 }
-export function DashboardTabs({ entries, children, events, loadError }: { entries: Entry[] | null; children: ChildProfile[] | null; events: OpenEvent[] | null; loadError: boolean }) {
+export function DashboardTabs({ entries, profiles: children, events, loadError }: { entries: Entry[] | null; profiles: ChildProfile[] | null; events: OpenEvent[] | null; loadError: boolean }) {
   const router = useRouter();
   const [active, setActive] = useState<Tab>("registrations");
   const [currentEntries, setCurrentEntries] = useState(entries);
   const [currentChildren, setCurrentChildren] = useState(children);
   const [checkingPayment, setCheckingPayment] = useState<string | null>(null);
-  useEffect(() => setCurrentEntries(entries), [entries]);
-  useEffect(() => setCurrentChildren(children), [children]);
-  const hasUnresolvedPayment = currentEntries?.some(entry => entry.payment?.canCheckProvider && String(entry.payment.status).toLowerCase() === "pending") ?? false;
+  const [previousProps, setPreviousProps] = useState({ entries, children });
+  if (entries !== previousProps.entries || children !== previousProps.children) {
+    setPreviousProps({ entries, children });
+    setCurrentEntries(entries);
+    setCurrentChildren(children);
+  }
+  const hasUnresolvedPayment = currentEntries?.some(entry => entry.payment?.canCheckProvider && ["pending", "failed", "no_payment", "checkout_closed", "review"].includes(String(entry.payment.status).toLowerCase())) ?? false;
   useEffect(() => {
     if (!hasUnresolvedPayment) return;
     const timer = window.setInterval(() => { if (document.visibilityState === "visible") router.refresh(); }, 60_000);
@@ -129,7 +135,26 @@ export function DashboardTabs({ entries, children, events, loadError }: { entrie
     } catch (error) { notify(error instanceof Error ? error.message : "Could not check payment status.", "error"); }
     finally { setCheckingPayment(null); }
   }
-  const certificateEntries = currentEntries?.filter(entry => entry.certificateEvent) ?? [];
+  const certificateEntries = currentEntries?.filter((entry): entry is Entry & { certificateEvent: NonNullable<Entry["certificateEvent"]> } => Boolean(entry.certificateEvent)) ?? [];
+  const registrationGroups = (() => {
+    if (!currentEntries?.length) return [];
+    const groups = new Map<string, Entry[]>();
+    for (const entry of currentEntries) {
+      const status = String(entry.payment?.status ?? "Payment status unavailable").trim();
+      const key = status.toLowerCase();
+      const group = groups.get(key) ?? [];
+      group.push(entry);
+      groups.set(key, group);
+    }
+    const statusPriority = (status: string) => status === "paid" ? 0 : status === "pending" ? 1 : status === "failed" ? 3 : 2;
+    return [...groups.entries()]
+      .sort(([a], [b]) => statusPriority(a) - statusPriority(b) || a.localeCompare(b))
+      .map(([status, group]) => ({ status, label: status === "payment status unavailable" ? "Payment status unavailable" : status.replaceAll("_", " ").replace(/\b\w/g, letter => letter.toUpperCase()), entries: group.sort((a, b) => {
+        const startA = a.eventStartsAt ? Date.parse(String(a.eventStartsAt)) : Number.POSITIVE_INFINITY;
+        const startB = b.eventStartsAt ? Date.parse(String(b.eventStartsAt)) : Number.POSITIVE_INFINITY;
+        return startA - startB;
+      }) }));
+  })();
   const tabsRef = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const root = tabsRef.current;
@@ -152,21 +177,26 @@ export function DashboardTabs({ entries, children, events, loadError }: { entrie
     <div className="dashboard-panel-viewport">
     <div className="dashboard-panel-track" style={{ transform: `translateX(-${tabs.findIndex((tab) => tab.id === active) * 100}%)` }}>
     {active === "registrations" && <div id="panel-registrations" className="dashboard-panel registrations-grid" role="tabpanel" aria-labelledby="tab-registrations">
-      {loadError ? <article className="registration-empty"><p>Your registrations couldn’t be loaded.</p><a href="/dashboard">Try again <ArrowUpRight size={15}/></a></article> : currentEntries?.length === 0 ? <article className="registration-empty"><h3>No registrations yet</h3><p>Entries linked to your guardian account will appear here. If you registered with another Google account, sign in with that account.</p></article> : currentEntries?.map((r, i) => <article key={String(r._id ?? i)} className="registration-card">
+      {loadError ? <article className="registration-empty"><p>Your registrations couldn’t be loaded.</p><a href="/dashboard">Try again <ArrowUpRight size={15}/></a></article> : currentEntries?.length === 0 ? <article className="registration-empty"><h3>No registrations yet</h3><p>Entries linked to your guardian account will appear here. If you registered with another Google account, sign in with that account.</p></article> : registrationGroups.map(({ status, label, entries: group }) => <section className="registration-status-section" key={status} aria-labelledby={`registration-status-${status.replace(/[^a-z0-9]+/g, "-")}`}>
+      <h2 className="registration-status-heading" id={`registration-status-${status.replace(/[^a-z0-9]+/g, "-")}`}>{label}</h2>
+      <div className="registration-status-grid">{group.map((r, i) => <article key={String(r._id ?? i)} className="registration-card">
         <div className="parent-title registration-title">
-          <div className="registration-identity"><p>{r.category || "Event registration"}</p><h3>{r.childName}</h3><p className="registration-summary">BIB {r.bibNumber ?? "Not assigned yet"}</p></div>
+          <div className="registration-identity"><h3>{r.childName}</h3><p className="registration-summary">BIB {r.bibNumber ?? "Not assigned yet"}</p></div>
           <div className="registration-payment-controls">
-            <div className="registration-status-group"><span role="status" aria-live="polite" className={`payment-status payment-status--${paymentStatusTone(r.payment?.status)}`}>{r.payment?.status === "checkout_closed" ? "Checkout closed" : r.payment?.status === "no_payment" ? "Payment incomplete" : r.payment?.status || "Payment status unavailable"}</span>{r.payment?.canCheckProvider && ["pending", "failed", "checkout_closed", "no_payment"].includes(String(r.payment?.status ?? "").toLowerCase()) && <button type="button" className="registration-status-check" disabled={Boolean(checkingPayment)} aria-label={`Refresh payment status for ${r.childName}`} onClick={() => void checkPayment(String(r._id))}><RefreshCw size={15} aria-hidden="true" className={checkingPayment === String(r._id) ? "is-spinning" : ""} />{checkingPayment === String(r._id) ? "Checking…" : "Refresh"}</button>}</div>
+            <div className="registration-status-group"><span role="status" aria-live="polite" className={`payment-status payment-status--${paymentStatusTone(r.payment?.status)}`}>{r.payment?.status === "checkout_closed" ? "Checkout closed" : r.payment?.status === "no_payment" ? "Payment incomplete" : r.payment?.status || "Payment status unavailable"}</span>{r.payment?.canCheckProvider && ["pending", "failed", "checkout_closed", "no_payment"].includes(String(r.payment?.status ?? "").toLowerCase()) && <button type="button" className={styles.statusCheck} disabled={Boolean(checkingPayment)} aria-label={`Refresh payment status for ${r.childName}`} onClick={() => void checkPayment(String(r._id))}><RefreshCw size={15} aria-hidden="true" className={checkingPayment === String(r._id) ? styles.spinner : undefined} />{checkingPayment === String(r._id) ? "Checking…" : "Refresh"}</button>}</div>
             {r.payment?.canCheckProvider && ["no_payment", "checkout_closed", "failed"].includes(String(r.payment?.status ?? "").toLowerCase()) && <RetryPaymentButton registrationId={String(r._id)} />}
           </div>
         </div>
+        <p className="registration-event-name">{r.eventName}</p>
+        <EventLocation venue={r.venue} googleMapsUrl={r.googleMapsUrl} className="registration-event-location" />
         <details name={`registration-details-${i}`}><summary>Race details</summary><Fields values={{ Heat: r.heat, Course: r.course, "Checked in": r.checkedIn, Position: r.position }}/></details>
         <details name={`registration-details-${i}`}><summary>Child and guardian details</summary><Fields values={{ Birthday: r.dob, Gender: r.gender, School: r.school, "T-shirt size": r.tshirt, Guardian: r.guardianName, Relationship: r.relation, Phone: r.guardianPhone, Email: r.guardianEmail, "Medical notes": r.medicalNotes }}/></details>
         <details name={`registration-details-${i}`}><summary>Payment details</summary><Fields values={{ "Amount (₹)": r.payment?.amount, "Paid on": displayPaymentTime(r.payment?.paidAt), ...(r.couponCode ? { "Coupon code": r.couponCode } : {}) }}/></details>
         <details name={`registration-details-${i}`}><summary>Permissions and consent</summary><Fields values={{ Participation: r.consentParticipation, Medical: r.consentMedical, Photos: r.consentPhotos }}/></details>
-      </article>)}
+      </article>)}</div>
+      </section>)}
     </div>}
-    {active === "children" && (currentChildren === null ? <div id="panel-children" className="dashboard-panel children-grid" role="tabpanel" aria-labelledby="tab-children"><article><h3>Child profiles couldn’t be loaded</h3><a href="/dashboard">Try again <ArrowUpRight size={15}/></a></article></div> : <ChildProfiles children={currentChildren} onChildrenChange={setCurrentChildren} />)}
+    {active === "children" && (currentChildren === null ? <div id="panel-children" className="dashboard-panel children-grid" role="tabpanel" aria-labelledby="tab-children"><article><h3>Child profiles couldn’t be loaded</h3><a href="/dashboard">Try again <ArrowUpRight size={15}/></a></article></div> : <ChildProfiles profiles={currentChildren} onChildrenChange={setCurrentChildren} />)}
     {active === "certificates" && <div id="panel-certificates" className="dashboard-panel certificates-grid" role="tabpanel" aria-labelledby="tab-certificates">
       {currentEntries === null ? <article className="certificate-empty"><p>Certificates couldn’t be loaded. <a href="/dashboard">Try again</a></p></article>
         : certificateEntries.length === 0 ? <article className="certificate-empty"><h3>No certificates yet</h3><p>No certificates are available yet.</p></article>
@@ -192,7 +222,7 @@ export function DashboardTabs({ entries, children, events, loadError }: { entrie
               </div>
               <span>{event.fee > 0 ? `₹${event.fee.toLocaleString("en-IN")}` : "Open"}</span>
             </div>
-            {event.venue && <p className="event-venue"><MapPin size={15} aria-hidden="true" /> {event.venue}</p>}
+            <EventLocation venue={event.venue} googleMapsUrl={event.googleMapsUrl} className="dashboard-event-location" />
             {event.description && <p className="event-description">{event.description}</p>}
             {event.registrationClosesAt && <p className="event-deadline">Registration closes {displayDate(event.registrationClosesAt)}</p>}
             <div className="event-actions">

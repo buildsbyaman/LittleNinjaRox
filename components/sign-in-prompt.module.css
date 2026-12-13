@@ -1,0 +1,17 @@
+.status {
+  color: #65625f;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.statusSpinner {
+  animation: spin 900ms linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .statusSpinner { animation: none; }
+}

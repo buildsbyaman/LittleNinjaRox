@@ -1,99 +1,26 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
-import { ArrowUpRight, Plus } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 import type { OpenEvent } from "@/lib/parent-registrations";
 import type { ChildProfile } from "@/components/child-profiles";
 import { CHILD_GENDERS } from "@/lib/child-gender";
 import { SHIRT_SIZES } from "@/lib/shirt-sizes";
-import { notify, notifyAfterNavigation } from "@/components/action-toast";
-
-export const PENDING_REGISTER_EVENT_KEY = "little-ninja-pending-register-event";
-
-function isValidMobileNumber(value: string): boolean {
-  const cleaned = value.replace(/[\s\-().]/g, "");
-  return (
-    /^(?:\+?91)?[6-9]\d{9}$/.test(cleaned) || /^\+[1-9]\d{7,14}$/.test(cleaned)
-  );
-}
-
-function sanitizePhoneInput(raw: string): string {
-  const trimmedStart = raw.replace(/^\s+/, "");
-  const hasPlus = trimmedStart.startsWith("+");
-  const allDigits = trimmedStart.replace(/\D/g, "");
-  const maxDigits = hasPlus ? (allDigits.startsWith("91") ? 12 : 15) : 10;
-
-  let out = "";
-  let digitCount = 0;
-  for (let i = 0; i < trimmedStart.length; i++) {
-    const ch = trimmedStart[i];
-    if (ch === "+" && i === 0) {
-      out += ch;
-    } else if (/\d/.test(ch)) {
-      if (digitCount >= maxDigits) break;
-      out += ch;
-      digitCount += 1;
-    } else if (ch === " " || ch === "-") {
-      out += ch;
-    }
-  }
-  return out;
-}
-
-declare global {
-  interface Window {
-    Razorpay?: new (options: {
-      key: string;
-      amount: number;
-      currency: string;
-      order_id: string;
-      name: string;
-      description: string;
-      prefill?: { name?: string; email?: string; contact?: string };
-      theme?: { color?: string };
-      handler: (response: {
-        razorpay_order_id: string;
-        razorpay_payment_id: string;
-        razorpay_signature: string;
-      }) => void;
-      modal?: { ondismiss?: () => void };
-    }) => { open: () => void };
-  }
-}
-
-export function loadRazorpayScript(): Promise<boolean> {
-  if (typeof window === "undefined") return Promise.resolve(false);
-  if (window.Razorpay) return Promise.resolve(true);
-  return new Promise((resolve) => {
-    const existing = document.querySelector<HTMLScriptElement>(
-      'script[src="https://checkout.razorpay.com/v1/checkout.js"]',
-    );
-    if (existing) {
-      existing.addEventListener(
-        "load",
-        () => resolve(Boolean(window.Razorpay)),
-        { once: true },
-      );
-      existing.addEventListener("error", () => resolve(false), { once: true });
-      return;
-    }
-    const script = document.createElement("script");
-    script.src = "https://checkout.razorpay.com/v1/checkout.js";
-    script.async = true;
-    script.onload = () => resolve(Boolean(window.Razorpay));
-    script.onerror = () => resolve(false);
-    document.body.appendChild(script);
-  });
-}
+import { notify } from "@/components/action-toast";
+import { PENDING_REGISTER_EVENT_KEY } from "@/lib/registration-intent";
+import { loadRazorpayScript } from "@/lib/razorpay-checkout";
+import { isValidMobileNumber } from "@/lib/mobile-number";
+import { PaymentCancelledDialog, PaymentSuccessDialog } from "./registration-payment-dialogs";
+import { RegistrationAddChildDialog } from "./registration-add-child-dialog";
+import { RegistrationFormDialog } from "./registration-form-dialog";
 
 export function EventRegisterButton({
   event,
   variant = "hero",
 }: {
   event: OpenEvent;
-  variant?: "hero" | "dashboard";
+  variant?: "hero" | "dashboard" | "events";
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -105,19 +32,20 @@ export function EventRegisterButton({
   const [savingChild, setSavingChild] = useState(false);
   const [paymentCancelled, setPaymentCancelled] = useState(false);
   const [paymentSuccess, setPaymentSuccess] = useState(false);
+  const [pendingPayment, setPendingPayment] = useState(false);
   const [redirectSeconds, setRedirectSeconds] = useState(5);
 
   useEffect(() => {
     if (!paymentSuccess) return;
     if (redirectSeconds <= 0) {
-      window.location.assign("/dashboard");
+      router.replace("/dashboard");
       return;
     }
     const timer = window.setTimeout(() => {
       setRedirectSeconds((s) => s - 1);
     }, 1000);
     return () => window.clearTimeout(timer);
-  }, [paymentSuccess, redirectSeconds]);
+  }, [paymentSuccess, redirectSeconds, router]);
 
   const [childDraft, setChildDraft] = useState({
     name: "",
@@ -139,6 +67,7 @@ export function EventRegisterButton({
 
   const openModalWithChildren = useCallback(async () => {
     setOpening(true);
+    setPendingPayment(false);
     try {
       const res = await fetch("/api/children", { cache: "no-store" });
       if (!res.ok) throw new Error("Could not load your child profiles.");
@@ -204,7 +133,7 @@ export function EventRegisterButton({
         }
         void openModalWithChildren();
       })
-      .catch(() => {});
+      .catch((error) => { if (active) console.warn("Registration sign-in recovery could not check the session", error); });
     return () => {
       active = false;
     };
@@ -219,10 +148,10 @@ export function EventRegisterButton({
       if (!data.user) {
         sessionStorage.setItem(PENDING_REGISTER_EVENT_KEY, event.id);
         notify("Please sign in to register for this event.", "error");
-        if (variant === "hero") {
+        if (variant !== "dashboard") {
           window.dispatchEvent(new Event("little-ninja-open-signin"));
         } else {
-          window.location.assign(
+          router.push(
             `/?signin=1&registerEvent=${encodeURIComponent(event.id)}`,
           );
         }
@@ -282,6 +211,7 @@ export function EventRegisterButton({
 
   async function handleProceed() {
     if (busy) return;
+    setPendingPayment(false);
     if (selectedChildIds.length === 0) {
       notify("Please select at least one child.", "error");
       return;
@@ -322,14 +252,22 @@ export function EventRegisterButton({
         eventName?: string;
         prefill?: { name?: string; email?: string; contact?: string };
         error?: string;
+        code?: string;
       };
       if (!orderRes.ok) {
+        if (orderRes.status === 409 && orderBody.code === "PAYMENT_PENDING") {
+          setPendingPayment(true);
+          notify("Payment pending. Check its status and retry if unpaid.", "error", { label: "Go to Registrations", href: "/dashboard#tab-registrations" });
+          setBusy(false);
+          return;
+        }
         throw new Error(
           orderBody.error || "Could not start registration payment.",
         );
       }
 
       if (orderBody.free) {
+        if (typeof orderBody.registrationId !== "string") throw new Error("Registration confirmation was incomplete. Please refresh your dashboard.");
         setOpen(false);
         setBusy(false);
         setRedirectSeconds(5);
@@ -337,21 +275,18 @@ export function EventRegisterButton({
         return;
       }
 
+      if (typeof orderBody.keyId !== "string" || !/^rzp_(test|live)_[A-Za-z0-9]+$/.test(orderBody.keyId) ||
+        typeof orderBody.orderId !== "string" || !/^order_[A-Za-z0-9]{6,64}$/.test(orderBody.orderId) ||
+        typeof orderBody.amountMinor !== "number" || !Number.isSafeInteger(orderBody.amountMinor) || orderBody.amountMinor <= 0 ||
+        orderBody.currency !== "INR") throw new Error("Payment order was incomplete. Please try again.");
       const loaded = await loadRazorpayScript();
-      if (
-        !loaded ||
-        !window.Razorpay ||
-        !orderBody.keyId ||
-        !orderBody.orderId
-      ) {
-        throw new Error("Could not load Razorpay checkout. Please try again.");
-      }
+      if (!loaded || !window.Razorpay) throw new Error("Could not load Razorpay checkout. Please try again.");
 
       let paymentHandled = false;
       const rzp = new window.Razorpay({
         key: orderBody.keyId,
-        amount: orderBody.amountMinor ?? 0,
-        currency: orderBody.currency ?? "INR",
+        amount: orderBody.amountMinor,
+        currency: orderBody.currency,
         order_id: orderBody.orderId,
         name: "LittleNinjaRox",
         description: orderBody.eventName || event.name,
@@ -369,7 +304,7 @@ export function EventRegisterButton({
               ok?: boolean;
               error?: string;
             };
-            if (!verifyRes.ok || !verifyBody.ok) {
+            if (!verifyRes.ok || verifyBody?.ok !== true) {
               throw new Error(
                 verifyBody.error || "Payment verification failed.",
               );
@@ -399,7 +334,7 @@ export function EventRegisterButton({
                   headers: { "content-type": "application/json" },
                   body: JSON.stringify({ registrationId: orderBody.registrationId, checkoutDismissed: true }),
                   cache: "no-store",
-                }).then((response) => { if (response.ok) router.refresh(); }).catch(() => undefined);
+                }).then((response) => { if (response.ok) router.refresh(); else console.warn("Checkout dismissal status could not be saved"); }).catch(() => console.warn("Checkout dismissal status request failed"));
               }
             }
           },
@@ -420,7 +355,7 @@ export function EventRegisterButton({
 
   return (
     <>
-      {variant === "hero" ? (
+      {variant !== "dashboard" ? (
         <button
           type="button"
           className="pill-button pill-light"
@@ -443,423 +378,30 @@ export function EventRegisterButton({
         </button>
       )}
 
-      {open &&
-        createPortal(
-          <div
-            className="child-modal-backdrop"
-            onMouseDown={(e) => {
-              if (e.target === e.currentTarget && !busy) setOpen(false);
-            }}
-          >
-            <section
-              className="child-modal admin-modal-wide"
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="register-modal-title"
-            >
-              <h2 id="register-modal-title">Register for {event.name}</h2>
-              {event.venue && <p>{event.venue}</p>}
+      {open && <RegistrationFormDialog
+        event={event}
+        profiles={children}
+        selectedChildIds={selectedChildIds}
+        form={regForm}
+        phoneTouched={phoneTouched}
+        pendingPayment={pendingPayment}
+        busy={busy}
+        suspended={addChildOpen}
+        onClose={() => setOpen(false)}
+        onAddChild={() => setAddChildOpen(true)}
+        onToggleChild={(id) => setSelectedChildIds((prev) => prev.includes(id) ? prev.filter((value) => value !== id) : [...prev, id])}
+        onFormChange={setRegForm}
+        onPhoneBlur={() => setPhoneTouched(true)}
+        onProceed={() => void handleProceed()}
+      />}
 
-              <div className="admin-modal-fields">
-                <div className="is-full" style={{ display: "grid", gap: 8 }}>
-                  <div
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "space-between",
-                      gap: 12,
-                    }}
-                  >
-                    <span style={{ fontSize: 14, fontWeight: 500, color: "var(--ink)" }}>
-                      Select children ({selectedChildIds.length} selected)
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setAddChildOpen(true)}
-                      style={{
-                        display: "inline-flex",
-                        alignItems: "center",
-                        gap: 5,
-                        border: 0,
-                        background: "transparent",
-                        color: "#245941",
-                        font: "inherit",
-                        fontSize: 14,
-                        fontWeight: 500,
-                        cursor: "pointer",
-                      }}
-                    >
-                      <Plus size={14} aria-hidden="true" />
-                      Add new child
-                    </button>
-                  </div>
-                  {children.length > 0 ? (
-                    <div className="register-children-list">
-                      {children.map((c) => {
-                        const checked = selectedChildIds.includes(c.id);
-                        return (
-                          <label
-                            key={c.id}
-                            className={`register-child-option${checked ? " is-selected" : ""}`}
-                          >
-                            <input
-                              type="checkbox"
-                              checked={checked}
-                              onChange={() => {
-                                setSelectedChildIds((prev) =>
-                                  checked
-                                    ? prev.filter((id) => id !== c.id)
-                                    : [...prev, c.id],
-                                );
-                              }}
-                            />
-                            <strong>{c.name}</strong>
-                            {c.school ? <small>{c.school}</small> : null}
-                          </label>
-                        );
-                      })}
-                    </div>
-                  ) : (
-                    <p className="register-empty-note">
-                      No child profiles yet. Use &ldquo;+ Add new child&rdquo;
-                      above to add one.
-                    </p>
-                  )}
-                </div>
+      {paymentSuccess && <PaymentSuccessDialog eventName={event.name} redirectSeconds={redirectSeconds} />}
+      {paymentCancelled && <PaymentCancelledDialog busy={busy} onClose={() => setPaymentCancelled(false)} onEdit={() => {
+        setPaymentCancelled(false);
+        setOpen(true);
+      }} />}
 
-                <label>
-                  Guardian phone
-                  <input
-                    type="tel"
-                    inputMode="tel"
-                    autoComplete="tel"
-                    placeholder="98765 43210"
-                    aria-invalid={
-                      regForm.guardianPhone.trim() !== "" &&
-                      !isValidMobileNumber(regForm.guardianPhone)
-                    }
-                    value={regForm.guardianPhone}
-                    onChange={(e) =>
-                      setRegForm({
-                        ...regForm,
-                        guardianPhone: sanitizePhoneInput(e.target.value),
-                      })
-                    }
-                    onBlur={() => setPhoneTouched(true)}
-                  />
-                  {(phoneTouched || regForm.guardianPhone.trim() !== "") &&
-                    !isValidMobileNumber(regForm.guardianPhone) && (
-                      <small className="field-error">
-                        {regForm.guardianPhone.trim() === ""
-                          ? "Mobile number is required"
-                          : "Enter a valid 10-digit mobile number"}
-                      </small>
-                    )}
-                </label>
-                <label>
-                  Relationship
-                  <select
-                    value={regForm.relationship}
-                    onChange={(e) =>
-                      setRegForm({ ...regForm, relationship: e.target.value })
-                    }
-                  >
-                    <option value="Parent">Parent</option>
-                    <option value="Guardian">Guardian</option>
-                  </select>
-                </label>
-                <label className="is-full">
-                  Medical notes (optional)
-                  <textarea
-                    value={regForm.medicalNotes}
-                    onChange={(e) =>
-                      setRegForm({ ...regForm, medicalNotes: e.target.value })
-                    }
-                  />
-                </label>
-
-                <div className="admin-checkbox-row">
-                  <label>
-                    <input
-                      type="checkbox"
-                      checked={regForm.consentParticipation}
-                      onChange={(e) =>
-                        setRegForm({
-                          ...regForm,
-                          consentParticipation: e.target.checked,
-                        })
-                      }
-                    />{" "}
-                    Participation consent
-                  </label>
-                  <label>
-                    <input
-                      type="checkbox"
-                      checked={regForm.consentMedical}
-                      onChange={(e) =>
-                        setRegForm({
-                          ...regForm,
-                          consentMedical: e.target.checked,
-                        })
-                      }
-                    />{" "}
-                    Medical consent
-                  </label>
-                  <label>
-                    <input
-                      type="checkbox"
-                      checked={regForm.consentPhotos}
-                      onChange={(e) =>
-                        setRegForm({
-                          ...regForm,
-                          consentPhotos: e.target.checked,
-                        })
-                      }
-                    />{" "}
-                    Photos consent
-                  </label>
-                </div>
-              </div>
-
-              <div className="register-modal-footer">
-                <span className="register-fee-note">
-                  Registration fee:{" "}
-                  <span>
-                    {event.fee > 0
-                      ? `₹${event.fee.toLocaleString("en-IN")} per child`
-                      : "Free"}
-                  </span>
-                </span>
-                <div className="child-modal-actions">
-                  <button
-                    type="button"
-                    onClick={() => setOpen(false)}
-                    disabled={busy}
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="button"
-                    className={`primary${busy ? " is-busy" : ""}`}
-                    onClick={() => void handleProceed()}
-                    disabled={
-                      busy ||
-                      selectedChildIds.length === 0 ||
-                      !isValidMobileNumber(regForm.guardianPhone) ||
-                      !regForm.consentParticipation ||
-                      !regForm.consentMedical
-                    }
-                  >
-                    {busy ? (
-                      <span className="child-action-spinner" />
-                    ) : event.fee > 0 && selectedChildIds.length > 0 ? (
-                      `Continue · ₹${(event.fee * selectedChildIds.length).toLocaleString("en-IN")}`
-                    ) : (
-                      "Continue"
-                    )}
-                  </button>
-                </div>
-              </div>
-            </section>
-          </div>,
-          document.body,
-        )}
-
-      {paymentSuccess &&
-        createPortal(
-          <div className="child-modal-backdrop">
-            <section
-              className="child-modal"
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="payment-success-title"
-            >
-              <h2 id="payment-success-title">Payment successful</h2>
-              <p>
-                Your registration for {event.name} is confirmed. You will
-                find the details in your dashboard.
-              </p>
-              <p style={{ marginTop: -8, fontSize: 14, color: "#545c58" }}>
-                Redirecting to your registrations in {redirectSeconds}s…
-              </p>
-              <div className="child-modal-actions">
-                <button
-                  type="button"
-                  className="primary"
-                  onClick={() => window.location.assign("/dashboard")}
-                >
-                  Go to registrations
-                </button>
-              </div>
-            </section>
-          </div>,
-          document.body,
-        )}
-
-      {paymentCancelled &&
-        createPortal(
-          <div
-            className="child-modal-backdrop"
-            onMouseDown={(e) => {
-              if (e.target === e.currentTarget && !busy) {
-                setPaymentCancelled(false);
-              }
-            }}
-          >
-            <section
-              className="child-modal"
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="payment-cancelled-title"
-            >
-              <h2 id="payment-cancelled-title">Check payment status</h2>
-              <p>
-                Checkout ended. Your payment status may still be pending.
-                Check your registrations before trying again to avoid a duplicate payment.
-              </p>
-              <div className="child-modal-actions">
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => {
-                    setPaymentCancelled(false);
-                    setOpen(true);
-                  }}
-                >
-                  Edit details
-                </button>
-                <button
-                  type="button"
-                  className={`primary${busy ? " is-busy" : ""}`}
-                  disabled={busy}
-                  onClick={() => {
-                    setPaymentCancelled(false);
-                    window.location.assign("/dashboard");
-                  }}
-                >
-                  {busy ? <span className="child-action-spinner" /> : "Check registrations"}
-                </button>
-              </div>
-            </section>
-          </div>,
-          document.body,
-        )}
-
-      {open &&
-        addChildOpen &&
-        createPortal(
-          <div
-            className="child-modal-backdrop"
-            style={{ zIndex: 1010 }}
-            onMouseDown={(e) => {
-              if (e.target === e.currentTarget && !savingChild)
-                setAddChildOpen(false);
-            }}
-          >
-            <section
-              className="child-modal"
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="add-child-modal-title"
-            >
-              <h2 id="add-child-modal-title">Add new child</h2>
-              <p>Save a child profile to select them for this event.</p>
-              <div className="admin-modal-fields">
-                <label className="is-full">
-                  Child full name
-                  <input
-                    value={childDraft.name}
-                    onChange={(e) =>
-                      setChildDraft({ ...childDraft, name: e.target.value })
-                    }
-                  />
-                </label>
-                <label>
-                  Birthday
-                  <input
-                    type="date"
-                    max={new Date().toISOString().slice(0, 10)}
-                    value={childDraft.dateOfBirth}
-                    onChange={(e) =>
-                      setChildDraft({
-                        ...childDraft,
-                        dateOfBirth: e.target.value,
-                      })
-                    }
-                  />
-                </label>
-                <label>
-                  School
-                  <input
-                    value={childDraft.school}
-                    onChange={(e) =>
-                      setChildDraft({ ...childDraft, school: e.target.value })
-                    }
-                  />
-                </label>
-                <label>
-                  Gender
-                  <select
-                    value={childDraft.gender}
-                    onChange={(e) =>
-                      setChildDraft({ ...childDraft, gender: e.target.value })
-                    }
-                  >
-                    {CHILD_GENDERS.map((g) => (
-                      <option key={g} value={g}>
-                        {g}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label>
-                  T-shirt size
-                  <select
-                    value={childDraft.shirtSize}
-                    onChange={(e) =>
-                      setChildDraft({
-                        ...childDraft,
-                        shirtSize: e.target.value,
-                      })
-                    }
-                  >
-                    {SHIRT_SIZES.map((s) => (
-                      <option key={s} value={s}>
-                        {s}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              </div>
-              <div className="child-modal-actions">
-                <button
-                  type="button"
-                  onClick={() => setAddChildOpen(false)}
-                  disabled={savingChild}
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  className={`primary${savingChild ? " is-busy" : ""}`}
-                  onClick={() => void handleSaveNewChild()}
-                  disabled={
-                    savingChild ||
-                    !childDraft.name.trim() ||
-                    !childDraft.dateOfBirth
-                  }
-                >
-                  {savingChild ? (
-                    <span className="child-action-spinner" />
-                  ) : (
-                    "Save child"
-                  )}
-                </button>
-              </div>
-            </section>
-          </div>,
-          document.body,
-        )}
+      {open && addChildOpen && <RegistrationAddChildDialog draft={childDraft} setDraft={setChildDraft} saving={savingChild} onClose={() => setAddChildOpen(false)} onSave={() => void handleSaveNewChild()} />}
     </>
   );
 }

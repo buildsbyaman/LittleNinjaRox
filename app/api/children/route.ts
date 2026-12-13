@@ -5,7 +5,7 @@ import { ACCESS_COOKIE, decodeAccessToken } from "@/lib/auth-session";
 import { parentChildren, parentDatabase } from "@/lib/parent-registrations";
 import { CHILD_GENDERS } from "@/lib/child-gender";
 import { SHIRT_SIZES } from "@/lib/shirt-sizes";
-import { boundedJson, limited, sameOriginMutation } from "@/lib/payment-security";
+import { boundedJson, limited, sameOriginMutation } from "@/lib/request-security";
 
 export async function GET() {
   const user = decodeAccessToken((await cookies()).get(ACCESS_COOKIE)?.value);

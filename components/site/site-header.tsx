@@ -1,18 +1,37 @@
 "use client";
 
 import Link from "next/link";
-import { notifyAfterNavigation } from "@/components/action-toast";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { ArrowUpRight, LogOut, Menu, X } from "lucide-react";
 import { Brand } from "./brand";
+import { notifyAfterNavigation } from "@/components/action-toast";
 
 type HeaderAccount = { name: string; email: string; picture?: string };
 
 export function SiteHeader({ standalone = false, initialAccount = null, signOutAction }: { standalone?: boolean; initialAccount?: HeaderAccount | null; signOutAction?: () => Promise<void> } = {}) {
+  const router = useRouter();
+  const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [account, setAccount] = useState<HeaderAccount | null>(initialAccount);
   const [accountReady, setAccountReady] = useState(Boolean(initialAccount));
   const [isAdmin, setIsAdmin] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
+
+  function signOut() {
+    if (signingOut) return;
+    setSigningOut(true);
+    setOpen(false);
+    setAccount(null);
+    setIsAdmin(false);
+    setAccountReady(true);
+    notifyAfterNavigation("You’ve been signed out.");
+    void fetch("/api/auth/logout", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" })
+      .catch(() => undefined)
+      .finally(() => window.location.replace("/"));
+  }
+
+  const signOutButton = <button type="button" onClick={signOut} disabled={signingOut}><LogOut size={14} aria-hidden="true" /> {signingOut ? "Signing out…" : "Sign out"}</button>;
 
   useEffect(() => {
     if (signOutAction) return;
@@ -23,7 +42,7 @@ export function SiteHeader({ standalone = false, initialAccount = null, signOutA
         setAccount(data.user);
         setIsAdmin(Boolean(data.isAdmin));
       })
-      .catch(() => {})
+      .catch((error) => { if (!controller.signal.aborted) console.warn("Account status could not be loaded", error); })
       .finally(() => { if (!controller.signal.aborted) setAccountReady(true); });
 
     const onAuthChanged = (event: Event) => {
@@ -70,11 +89,11 @@ export function SiteHeader({ standalone = false, initialAccount = null, signOutA
         <Link onClick={() => setOpen(false)} href={standalone ? "/#experience" : "#experience"}>
           What kids gain
         </Link>
-        <Link onClick={() => setOpen(false)} href={standalone ? "/#reviews" : "#reviews"}>
-          Reviews
+        <Link onClick={() => setOpen(false)} href="/events" aria-current={pathname === "/events" ? "page" : undefined}>
+          Live events
         </Link>
         {accountReady && <div className="mobile-account">
-          {account ? <><span>{account.name} · {account.email}</span>{signOutAction ? <form action={signOutAction} className="header-signout" onSubmit={() => { setOpen(false); notifyAfterNavigation("Signed out successfully."); }}><button type="submit"><LogOut size={14} aria-hidden="true" /> Sign out</button></form> : <Link href={isAdmin ? "/admin" : "/dashboard"} onClick={() => setOpen(false)}>{isAdmin ? "Admin" : "Dashboard"}</Link>}</> : !signOutAction && <button type="button" onClick={() => { setOpen(false); standalone ? window.location.assign("/?signin=1") : window.dispatchEvent(new Event("little-ninja-open-signin")); }}>Log in</button>}
+          {account ? <><span>{account.name} · {account.email}</span>{signOutAction ? <div className="header-signout">{signOutButton}</div> : <Link href={isAdmin ? "/admin" : "/dashboard"} onClick={() => setOpen(false)}>{isAdmin ? "Admin" : "Dashboard"}</Link>}</> : !signOutAction && <button type="button" onClick={() => { setOpen(false); if (standalone) router.push("/?signin=1"); else window.dispatchEvent(new Event("little-ninja-open-signin")); }}>Log in</button>}
         </div>}
       </nav>
       <div className="header-actions">
@@ -83,15 +102,15 @@ export function SiteHeader({ standalone = false, initialAccount = null, signOutA
             {account.picture ? <img src={account.picture} alt="" /> : <span className="header-account-initial">{account.name.slice(0, 1)}</span>}
             <span className="header-account-details"><strong>{account.name}</strong><small>{account.email}</small></span>
             {signOutAction ? (
-              <form action={signOutAction} className="header-signout" onSubmit={() => notifyAfterNavigation("Signed out successfully.")}><button type="submit"><LogOut size={14} aria-hidden="true" /> Sign out</button></form>
+              <div className="header-signout">{signOutButton}</div>
             ) : (
               <Link href={isAdmin ? "/admin" : "/dashboard"} className="header-dashboard">{isAdmin ? "Admin" : "Dashboard"}</Link>
             )}
           </div>
         ) : signOutAction ? (
-          <form action={signOutAction} className="header-signout" onSubmit={() => notifyAfterNavigation("Signed out successfully.")}><button type="submit"><LogOut size={14} aria-hidden="true" /> Sign out</button></form>
+          <div className="header-signout">{signOutButton}</div>
         ) : (
-          <button className="header-login" type="button" onClick={() => standalone ? window.location.assign("/?signin=1") : window.dispatchEvent(new Event("little-ninja-open-signin"))}>Log in <ArrowUpRight size={15} /></button>
+          <button className="header-login" type="button" onClick={() => standalone ? router.push("/?signin=1") : window.dispatchEvent(new Event("little-ninja-open-signin"))}>Log in <ArrowUpRight size={15} /></button>
         ))}
       </div>
       <button

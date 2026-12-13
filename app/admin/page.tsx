@@ -30,7 +30,7 @@ export default async function AdminPage() {
         signOutAction={async () => {
           "use server";
           const actionJar = await cookies();
-          await revokeRefreshToken(actionJar.get(REFRESH_COOKIE)?.value).catch(() => {});
+          await revokeRefreshToken(actionJar.get(REFRESH_COOKIE)?.value);
           actionJar.delete(ACCESS_COOKIE);
           actionJar.delete(REFRESH_COOKIE);
           redirect("/");
