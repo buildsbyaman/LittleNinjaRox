@@ -57,7 +57,18 @@ export function sameOriginMutation(request: Request): boolean {
   try {
     const target = new URL(request.url);
     const origin = request.headers.get("origin");
-    if (origin) return new URL(origin).origin === target.origin;
+    if (origin) {
+      const requestOrigin = new URL(origin).origin;
+      if (requestOrigin === target.origin) return true;
+
+      const forwardedHost = request.headers.get("x-forwarded-host")?.split(",")[0]?.trim();
+      const host = forwardedHost || request.headers.get("host")?.split(",")[0]?.trim();
+      if (!host) return false;
+
+      const forwardedProto = request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim();
+      const proto = forwardedProto || target.protocol.replace(/:$/, "");
+      return requestOrigin === new URL(`${proto}://${host}`).origin;
+    }
     return ["same-origin", "none"].includes(request.headers.get("sec-fetch-site") ?? "");
   } catch { return false; }
 }
