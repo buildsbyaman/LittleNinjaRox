@@ -1,5 +1,5 @@
 import { PDFDocument, rgb } from "pdf-lib";
-import type { CertificateDetails } from "./certificate-details";
+import { certificatePresentation, type CertificateDetails } from "./certificate-details";
 
 const templateUrl = "/LittleNinjaRox_Certificate.pdf";
 // Coordinates are measured against the supplied template at this reference size.
@@ -43,17 +43,37 @@ export async function generateCertificate(details: CertificateDetails) {
     ctx.fillText(value, x, y, maxWidth);
   }
 
+  function richText(parts: { text: string; bold?: boolean }[], x: number, y: number, size: number, maxWidth: number) {
+    ctx.fillStyle = "#132541";
+    ctx.letterSpacing = "0px";
+    const measured = parts.map(part => {
+      const weight = part.bold ? 700 : 400;
+      ctx.font = `${weight} ${size}px ${fontFamily}`;
+      return { ...part, weight, width: ctx.measureText(part.text).width };
+    });
+    const totalWidth = measured.reduce((sum, part) => sum + part.width, 0);
+    const fitScale = totalWidth > maxWidth && totalWidth > 0 ? maxWidth / totalWidth : 1;
+    let cursorX = x - (totalWidth * fitScale) / 2;
+    ctx.save();
+    ctx.textAlign = "left";
+    for (const part of measured) {
+      ctx.font = `${part.weight} ${size}px ${fontFamily}`;
+      ctx.fillText(part.text, cursorX, y, part.width * fitScale);
+      cursorX += part.width * fitScale;
+    }
+    ctx.restore();
+  }
+
+  const presentation = certificatePresentation(details);
+
   cover(180, 142, 540, 54);
-  text("Certificate of Participation", 450, 182, 42, 720, 500, -.045);
+  text(presentation.title, 450, 182, 42, 720, 500, -.045);
   text(details.participant, 450, 287, 46, 740, 500, -.045);
   if (details.school) text(details.school, 450, 311, 14, 720);
 
   cover(188, 332, 524, 40);
-  const activity = details.category && details.category !== details.name
-    ? `${details.name} · ${details.category}`
-    : details.name;
-  text("For showing true ninja spirit and successfully completing", 450, 347, 14, 520);
-  text(activity, 450, 368, 14, 550, 600);
+  richText(presentation.subtitleParts, 450, 347, 14, 520);
+  text(presentation.activity, 450, 368, 14, 550, 600);
 
   const badgeBackground = rgb(242 / 255, 245 / 255, 248 / 255);
   function badge(value: string, x: number, badgeWidth: number) {

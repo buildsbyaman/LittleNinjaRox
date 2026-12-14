@@ -46,6 +46,14 @@ export function AdminManualRegistrationEditor({
             <option value="failed">Failed</option>
           </select>
         </label>
+        {draft.paymentStatus !== "none" && (
+          <label className="is-full">Payment method
+            <select value={draft.paymentMethod} onChange={e => update("paymentMethod", e.target.value as ManualRegistrationDraft["paymentMethod"])}>
+              <option value="cash">Cash</option>
+              <option value="online">Online</option>
+            </select>
+          </label>
+        )}
       </div>
       <details className="manual-entry-optional-details">
         <summary>Add more details (optional)</summary>

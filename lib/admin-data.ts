@@ -266,6 +266,7 @@ export async function loadAdminDashboardData(): Promise<AdminDashboardData> {
         bibNumber: reg?.bibNumber != null ? String(reg.bibNumber) : "",
         heat: reg?.heat != null ? String(reg.heat) : "",
         course: reg?.course != null ? String(reg.course) : "",
+        position: reg?.position != null ? String(reg.position) : "",
       } : null,
     };
   });

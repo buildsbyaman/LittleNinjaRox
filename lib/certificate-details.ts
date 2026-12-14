@@ -11,7 +11,46 @@ export type CertificateDetails = CertificateEvent & {
   bibNumber: string;
   heat: string;
   course: string;
+  position?: string;
 };
+
+export function certificatePresentation(details: Pick<CertificateDetails, "name" | "category" | "position">) {
+  const position = details.position?.trim() ?? "";
+  const activity = details.category && details.category !== details.name
+    ? `${details.name} · ${details.category}`
+    : details.name;
+
+  if (position) {
+    const positionLabel = /\bposition$/i.test(position) ? position : `${position} Position`;
+    const subtitleParts = [
+      { text: "For showing true ninja spirit and achieving ", bold: false },
+      { text: positionLabel, bold: true },
+      { text: " in", bold: false },
+    ];
+    return {
+      kind: "achievement" as const,
+      position,
+      positionLabel,
+      title: "Certificate of Achievement",
+      subtitle: subtitleParts.map(part => part.text).join(""),
+      subtitleParts,
+      activity,
+    };
+  }
+
+  const subtitleParts = [
+    { text: "For showing true ninja spirit and successfully completing", bold: false },
+  ];
+  return {
+    kind: "participation" as const,
+    position: "",
+    positionLabel: "",
+    title: "Certificate of Participation",
+    subtitle: subtitleParts[0].text,
+    subtitleParts,
+    activity,
+  };
+}
 
 const eventDay = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata", dateStyle: "short" });
 const eventDate = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "long" });

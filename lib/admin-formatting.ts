@@ -5,7 +5,7 @@ export function isCashProvider(provider: string): boolean {
 
 export function paymentMethodLabel(provider: string): string {
   const clean = provider.trim();
-  if (!clean) return "Online";
+  if (!clean || clean.toLowerCase() === "online") return "Online";
   return isCashProvider(clean) ? "Cash" : `Online (${clean})`;
 }
 

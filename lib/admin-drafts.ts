@@ -24,6 +24,7 @@ export function emptyRegistrationDraft(): RegistrationDraft {
 export type ManualRegistrationDraft = Omit<RegistrationDraft, "paymentStatus" | "paymentAmount"> & {
   eventId: string;
   paymentStatus: "none" | "paid" | "pending" | "failed";
+  paymentMethod: "cash" | "online";
 };
 
 export function emptyManualRegistrationDraft(): ManualRegistrationDraft {
@@ -31,6 +32,7 @@ export function emptyManualRegistrationDraft(): ManualRegistrationDraft {
     eventId: "", childName: "", category: "", status: "confirmed", bibNumber: "", heat: "", course: "", position: "",
     checkedIn: false, dob: "", gender: "", school: "", tshirt: "", guardianName: "", guardianEmail: "", guardianPhone: "",
     relation: "", medicalNotes: "", consentParticipation: false, consentMedical: false, consentPhotos: false, paymentStatus: "none",
+    paymentMethod: "cash",
   };
 }
 

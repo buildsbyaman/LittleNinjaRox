@@ -8,6 +8,7 @@ import { SHIRT_SIZES } from "@/lib/shirt-sizes";
 
 const REGISTRATION_STATUSES = ["confirmed", "pending"] as const;
 const PAYMENT_STATUSES = ["paid", "pending", "failed"] as const;
+const PAYMENT_METHODS = ["cash", "online"] as const;
 const MAX_AMOUNT_MINOR = 500_000_000;
 
 function clean(body: Record<string, unknown>, key: string, maxLength = 500): string {
@@ -44,6 +45,7 @@ export async function POST(request: Request) {
 
   const childName = clean(body, "childName", 100);
   const paymentStatus = clean(body, "paymentStatus", 20);
+  const paymentMethod = clean(body, "paymentMethod", 20);
   const registrationStatus = clean(body, "status", 30);
   const dobInput = clean(body, "dob", 10);
   const dob = parseDate(dobInput);
@@ -53,6 +55,9 @@ export async function POST(request: Request) {
   if (!childName) return NextResponse.json({ error: "Enter the child’s name." }, { status: 400 });
   if (paymentStatus && paymentStatus !== "none" && !PAYMENT_STATUSES.includes(paymentStatus as (typeof PAYMENT_STATUSES)[number])) {
     return NextResponse.json({ error: "Select a valid payment status." }, { status: 400 });
+  }
+  if (paymentStatus && paymentStatus !== "none" && paymentMethod && !PAYMENT_METHODS.includes(paymentMethod as (typeof PAYMENT_METHODS)[number])) {
+    return NextResponse.json({ error: "Select a valid payment method." }, { status: 400 });
   }
   if (registrationStatus && !REGISTRATION_STATUSES.includes(registrationStatus as (typeof REGISTRATION_STATUSES)[number])) return NextResponse.json({ error: "Select a valid registration status." }, { status: 400 });
   if (dobInput && !dob) return NextResponse.json({ error: "Enter a valid birthday." }, { status: 400 });
@@ -113,7 +118,7 @@ export async function POST(request: Request) {
       if (hasPayment) {
         await db.collection("payments").insertOne({
           registrationId: insertedId,
-          provider: "offline",
+          provider: paymentMethod === "online" ? "online" : "cash",
           amountMinor: paymentAmountMinor,
           currency: "INR",
           status: paymentStatus,

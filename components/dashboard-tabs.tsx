@@ -71,10 +71,11 @@ function CertificateRow({ registrationId, details }: { registrationId: string; d
     }
   }
 
+  const position = details.position?.trim() ?? "";
   return <article className="certificate-card">
     <div className="certificate-card-head">
       <div>
-        <p>{details.name} · {details.dates}</p>
+        <p>{details.name} · {details.dates}{position ? ` · Achievement (${position})` : ""}</p>
         <h3>{details.participant}</h3>
       </div>
       <span className="certificate-badge" aria-hidden="true"><Award size={18} /></span>
@@ -208,6 +209,7 @@ export function DashboardTabs({ entries, profiles: children, events, loadError }
             bibNumber: String(entry.bibNumber ?? ""),
             heat: String(entry.heat ?? ""),
             course: String(entry.course ?? ""),
+            position: typeof entry.position === "string" ? entry.position : entry.position != null ? String(entry.position) : "",
         }} />)}
     </div>}
     {active === "events" && <div id="panel-events" className="dashboard-panel events-grid" role="tabpanel" aria-labelledby="tab-events">
