@@ -23,6 +23,7 @@ export type AdminRegistration = {
   childId: string | null;
   parentUserId: string | null;
   category: string;
+  registrationOptionLabel: string | null;
   status: string;
   bibNumber: string;
   heat: string;
@@ -171,6 +172,7 @@ export async function loadAdminDashboardData(): Promise<AdminDashboardData> {
       childId: reg.childId ? String(reg.childId) : null,
       parentUserId: reg.parentUserId ? String(reg.parentUserId) : null,
       category: String(reg.category ?? ""),
+      registrationOptionLabel: typeof reg.registrationOption?.label === "string" ? reg.registrationOption.label : null,
       status: String(reg.status ?? "pending"),
       bibNumber: reg.bibNumber != null ? String(reg.bibNumber) : "",
       heat: reg.heat != null ? String(reg.heat) : "",

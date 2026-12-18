@@ -15,6 +15,7 @@ export type RegistrationFormDraft = {
   consentParticipation: boolean;
   consentMedical: boolean;
   consentPhotos: boolean;
+  registrationOptionId?: string;
 };
 
 export function RegistrationFormDialog({ event, profiles, selectedChildIds, form: regForm, phoneTouched, pendingPayment, busy, suspended, onClose, onAddChild, onToggleChild, onFormChange, onPhoneBlur, onProceed }: {
@@ -34,6 +35,11 @@ export function RegistrationFormDialog({ event, profiles, selectedChildIds, form
   onProceed: () => void;
 }) {
   const dialogRef = useDialogFocus(!suspended, !busy, onClose);
+  const options = event.registrationOptions ?? [];
+  const selectedOption = options.length
+    ? options.find((opt) => opt.id === regForm.registrationOptionId) ?? null
+    : null;
+  const effectiveFee = selectedOption ? selectedOption.fee : event.fee;
   return createPortal(
 
           <div
@@ -55,6 +61,63 @@ export function RegistrationFormDialog({ event, profiles, selectedChildIds, form
               {pendingPayment && <p role="alert" className={styles.pendingPayment}>Payment pending. Check its status and retry if unpaid in <a href="/dashboard#tab-registrations">Registrations on your dashboard</a>.</p>}
 
               <div className="admin-modal-fields">
+                {options.length > 0 && (
+                  <div className="is-full" style={{ display: "grid", gap: 8 }}>
+                    <span style={{ fontSize: 14, fontWeight: 500, color: "var(--ink)" }}>
+                      Select registration option
+                    </span>
+                    <div style={{ display: "grid", gap: 8 }}>
+                      {options.map((option) => {
+                        const checked = regForm.registrationOptionId === option.id;
+                        return (
+                          <label
+                            key={option.id}
+                            style={{
+                              display: "flex",
+                              alignItems: "flex-start",
+                              justifyContent: "space-between",
+                              gap: 12,
+                              padding: "10px 12px",
+                              borderRadius: 10,
+                              border: checked ? "1.5px solid #245941" : "1px solid var(--line)",
+                              background: checked ? "#f3f8f5" : "transparent",
+                              cursor: "pointer",
+                            }}
+                          >
+                            <span style={{ display: "flex", alignItems: "flex-start", gap: 10, flex: 1, minWidth: 0 }}>
+                              <input
+                                type="radio"
+                                name="registrationOption"
+                                value={option.id}
+                                checked={checked}
+                                onChange={() =>
+                                  onFormChange({
+                                    ...regForm,
+                                    registrationOptionId: option.id,
+                                  })
+                                }
+                                style={{ width: 16, height: 16, minHeight: 0, padding: 0, border: 0, boxShadow: "none", background: "transparent", flexShrink: 0, marginTop: 3, accentColor: "#245941" }}
+                              />
+                              <span style={{ flex: 1, minWidth: 0 }}>
+                                <strong style={{ display: "block", fontSize: 14, color: "var(--ink)" }}>
+                                  {option.label}
+                                </strong>
+                                {option.description && (
+                                  <span style={{ display: "block", fontSize: 12.5, color: "var(--muted)" }}>
+                                    {option.description}
+                                  </span>
+                                )}
+                              </span>
+                            </span>
+                            <strong style={{ fontSize: 14, color: "var(--ink)", whiteSpace: "nowrap" }}>
+                              ₹{option.fee.toLocaleString("en-IN")}
+                            </strong>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
                 <div className="is-full" style={{ display: "grid", gap: 8 }}>
                   <div
                     style={{
@@ -215,8 +278,8 @@ export function RegistrationFormDialog({ event, profiles, selectedChildIds, form
                 <span className={styles.feeNote}>
                   Registration fee:{" "}
                   <span>
-                    {event.fee > 0
-                      ? `₹${event.fee.toLocaleString("en-IN")} per child`
+                    {effectiveFee > 0
+                      ? `₹${effectiveFee.toLocaleString("en-IN")} per child`
                       : "Free"}
                   </span>
                 </span>
@@ -235,6 +298,7 @@ export function RegistrationFormDialog({ event, profiles, selectedChildIds, form
                     disabled={
                       busy ||
                       selectedChildIds.length === 0 ||
+                      (options.length > 0 && !selectedOption) ||
                       !isValidMobileNumber(regForm.guardianPhone) ||
                       !regForm.consentParticipation ||
                       !regForm.consentMedical
@@ -242,8 +306,8 @@ export function RegistrationFormDialog({ event, profiles, selectedChildIds, form
                   >
                     {busy ? (
                       <span className="child-action-spinner" />
-                    ) : event.fee > 0 && selectedChildIds.length > 0 ? (
-                      `Continue · ₹${(event.fee * selectedChildIds.length).toLocaleString("en-IN")}`
+                    ) : effectiveFee > 0 && selectedChildIds.length > 0 ? (
+                      `Continue · ₹${(effectiveFee * selectedChildIds.length).toLocaleString("en-IN")}`
                     ) : (
                       "Continue"
                     )}

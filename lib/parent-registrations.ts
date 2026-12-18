@@ -71,6 +71,7 @@ export async function parentRegistrations(parent: AuthUser) {
       school: child.school,
       tshirt: child.shirtSize,
       category: registration.category,
+      registrationOptionLabel: typeof registration.registrationOption?.label === "string" ? registration.registrationOption.label : null,
       bibNumber: registration.bibNumber,
       heat: registration.heat,
       course: registration.course,
@@ -94,6 +95,13 @@ export async function parentRegistrations(parent: AuthUser) {
   });
 }
 
+export type RegistrationOption = {
+  id: string;
+  label: string;
+  description?: string;
+  fee: number;
+};
+
 export type OpenEvent = {
   id: string;
   slug: string;
@@ -102,6 +110,7 @@ export type OpenEvent = {
   venue: string;
   googleMapsUrl: string;
   fee: number;
+  registrationOptions?: RegistrationOption[];
   startsAt: string | null;
   endsAt: string | null;
   registrationClosesAt: string | null;
@@ -120,6 +129,17 @@ function toOpenEvent(event: Record<string, unknown> & { _id: unknown }): OpenEve
     venue: formatEventVenue(event.venue ?? event.location),
     googleMapsUrl: parseGoogleMapsUrl(event.googleMapsUrl) ?? "",
     fee: typeof event.feeMinor === "number" ? event.feeMinor / 100 : 0,
+    registrationOptions: Array.isArray(event.registrationOptions)
+      ? event.registrationOptions
+          .filter((opt): opt is { id: string; label: string; description?: string; feeMinor: number } =>
+            Boolean(opt && typeof opt === "object" && typeof opt.id === "string" && typeof opt.label === "string" && typeof opt.feeMinor === "number"))
+          .map(opt => ({
+            id: opt.id,
+            label: opt.label,
+            ...(typeof opt.description === "string" && opt.description.trim() ? { description: opt.description.trim() } : {}),
+            fee: opt.feeMinor / 100,
+          }))
+      : undefined,
     startsAt: isoOrNull(event.startsAt),
     endsAt: isoOrNull(event.endsAt),
     registrationClosesAt: isoOrNull(event.registrationClosesAt),
@@ -138,7 +158,7 @@ function isoOrNull(value: unknown): string | null {
 export async function openEvents(): Promise<OpenEvent[]> {
   const db = await parentDatabase();
   await completePastEvents(db);
-  const projection = { slug: 1, name: 1, description: 1, venue: 1, location: 1, googleMapsUrl: 1, feeMinor: 1, startsAt: 1, endsAt: 1, registrationClosesAt: 1, registrationUrl: 1, featured: 1 };
+  const projection = { slug: 1, name: 1, description: 1, venue: 1, location: 1, googleMapsUrl: 1, feeMinor: 1, registrationOptions: 1, startsAt: 1, endsAt: 1, registrationClosesAt: 1, registrationUrl: 1, featured: 1 };
   const featured = await db.collection("events").findOne({ featured: true }, { projection });
   if (featured) return [toOpenEvent(featured)];
   const now = new Date();
@@ -174,7 +194,7 @@ export async function publicEvents(): Promise<{ current: PublicEvent[]; past: Pu
   const db = await parentDatabase();
   const events = await db.collection("events").find(
     { status: { $in: ["open", "closed", "completed"] } },
-    { projection: { slug: 1, name: 1, description: 1, venue: 1, location: 1, googleMapsUrl: 1, feeMinor: 1, startsAt: 1, endsAt: 1, registrationClosesAt: 1, registrationUrl: 1, status: 1 } },
+    { projection: { slug: 1, name: 1, description: 1, venue: 1, location: 1, googleMapsUrl: 1, feeMinor: 1, registrationOptions: 1, startsAt: 1, endsAt: 1, registrationClosesAt: 1, registrationUrl: 1, status: 1 } },
   ).toArray();
   const openIds = new Set(registrationEvents.map(event => event.id));
   const today = new Date();

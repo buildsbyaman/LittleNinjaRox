@@ -13,7 +13,7 @@ import { loadRazorpayScript } from "@/lib/razorpay-checkout";
 import { isValidMobileNumber } from "@/lib/mobile-number";
 import { PaymentCancelledDialog, PaymentSuccessDialog } from "./registration-payment-dialogs";
 import { RegistrationAddChildDialog } from "./registration-add-child-dialog";
-import { RegistrationFormDialog } from "./registration-form-dialog";
+import { RegistrationFormDialog, type RegistrationFormDraft } from "./registration-form-dialog";
 
 export function EventRegisterButton({
   event,
@@ -55,13 +55,14 @@ export function EventRegisterButton({
     shirtSize: SHIRT_SIZES[2] as string,
   });
 
-  const [regForm, setRegForm] = useState({
+  const [regForm, setRegForm] = useState<RegistrationFormDraft>({
     guardianPhone: "",
     relationship: "Parent",
     medicalNotes: "",
     consentParticipation: true,
     consentMedical: true,
     consentPhotos: true,
+    registrationOptionId: event.registrationOptions?.find(opt => opt.id === "skating-and-littleninjarox")?.id ?? event.registrationOptions?.[0]?.id ?? "",
   });
   const [phoneTouched, setPhoneTouched] = useState(false);
 
@@ -225,6 +226,10 @@ export function EventRegisterButton({
       notify("Participation and medical consent are required.", "error");
       return;
     }
+    if (event.registrationOptions?.length && !event.registrationOptions.some(opt => opt.id === regForm.registrationOptionId)) {
+      notify("Please select a registration option.", "error");
+      return;
+    }
 
     setBusy(true);
     try {
@@ -240,6 +245,7 @@ export function EventRegisterButton({
           consentParticipation: regForm.consentParticipation,
           consentMedical: regForm.consentMedical,
           consentPhotos: regForm.consentPhotos,
+          ...(regForm.registrationOptionId ? { registrationOptionId: regForm.registrationOptionId } : {}),
         }),
       });
       const orderBody = (await orderRes.json().catch(() => ({}))) as {

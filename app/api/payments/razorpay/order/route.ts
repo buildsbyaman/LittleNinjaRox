@@ -27,6 +27,7 @@ export async function POST(request: Request) {
   const consentParticipation = body.consentParticipation === true;
   const consentMedical = body.consentMedical === true;
   const consentPhotos = body.consentPhotos === true;
+  const registrationOptionId = typeof body.registrationOptionId === "string" ? body.registrationOptionId.trim() : "";
   if (!ObjectId.isValid(eventIdStr) || !childIdStrs.length || childIdStrs.some(id => !ObjectId.isValid(id))) return NextResponse.json({ error: "Select a valid event and child." }, { status: 400 });
   if (!isValidMobileNumber(guardianPhone) || medicalNotes.length > 2000) return NextResponse.json({ error: "Invalid guardian details." }, { status: 400 });
   if (!consentParticipation || !consentMedical) return NextResponse.json({ error: "Required consents are missing." }, { status: 400 });
@@ -45,8 +46,18 @@ export async function POST(request: Request) {
   ]);
   if (!event || event.status !== "open" || (event.registrationOpensAt && new Date(event.registrationOpensAt) > now) || (event.registrationClosesAt && new Date(event.registrationClosesAt) < now) || (event.endsAt && new Date(event.endsAt) <= now)) return NextResponse.json({ error: "This event is not open for registration." }, { status: 400 });
   if (children.length !== childIds.length) return NextResponse.json({ error: "One or more child profiles were not found." }, { status: 404 });
-  if (!validFeeMinor(event.feeMinor)) return NextResponse.json({ error: "Event pricing is unavailable. Contact support." }, { status: 503 });
-  const feeMinor = event.feeMinor;
+  const rawOptions = Array.isArray(event.registrationOptions)
+    ? event.registrationOptions.filter((opt): opt is { id: string; label: string; feeMinor: number } =>
+        Boolean(opt && typeof opt === "object" && typeof opt.id === "string" && typeof opt.label === "string" && validFeeMinor(opt.feeMinor)))
+    : [];
+  const selectedOption = rawOptions.length
+    ? rawOptions.find(opt => opt.id === registrationOptionId) ?? null
+    : null;
+  if (rawOptions.length && !selectedOption) {
+    return NextResponse.json({ error: "Please select a valid registration option." }, { status: 400 });
+  }
+  const feeMinor = selectedOption ? selectedOption.feeMinor : event.feeMinor;
+  if (!validFeeMinor(feeMinor)) return NextResponse.json({ error: "Event pricing is unavailable. Contact support." }, { status: 503 });
   const totalFeeMinor = feeMinor * children.length;
   if (!Number.isSafeInteger(totalFeeMinor) || totalFeeMinor > MAX_RAZORPAY_AMOUNT_MINOR) return NextResponse.json({ error: "Registration total is outside supported limits." }, { status: 400 });
   if (existingRegs.some(reg => reg.status === "confirmed" || reg.status === "cancelled")) return NextResponse.json({ error: "A selected child is already registered or was cancelled. Contact support." }, { status: 409 });
@@ -74,6 +85,7 @@ export async function POST(request: Request) {
         const regFields = {
           eventId, childId: child._id, parentUserId,
           category: resolveEventCategory(event.categories, { dateOfBirth: child.dateOfBirth, gender: child.gender }, event.startsAt, event.name),
+          ...(selectedOption ? { registrationOption: { id: selectedOption.id, label: selectedOption.label, feeMinor: selectedOption.feeMinor } } : {}),
           status: totalFeeMinor === 0 ? "confirmed" : "pending", activeAttemptId: attemptId,
           medicalNotes, guardianSnapshot: { name: user.name, email: user.email, phone: guardianPhone, relationship },
           childSnapshot: { name: child.name, dateOfBirth: child.dateOfBirth, gender: child.gender, school: child.school ?? "", shirtSize: child.shirtSize ?? "" },

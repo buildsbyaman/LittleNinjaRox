@@ -149,7 +149,7 @@ export function AdminDashboard({
       if (eventFilter !== "all" && r.eventId !== eventFilter) return false;
       if (statusFilter !== "all" && r.status !== statusFilter) return false;
       if (!normalizedQuery) return true;
-      return [r.childName, r.bibNumber, r.category, r.eventName, r.guardianName, r.guardianEmail, r.guardianPhone, r.school]
+      return [r.childName, r.bibNumber, r.category, r.registrationOptionLabel ?? "", r.eventName, r.guardianName, r.guardianEmail, r.guardianPhone, r.school]
         .some(v => v.toLowerCase().includes(normalizedQuery));
     });
     if (regSort === "newest") return list;
@@ -658,7 +658,7 @@ export function AdminDashboard({
       if (paymentMethodFilter === "cash" && !isCash) return false;
       if (paymentMethodFilter === "online" && isCash) return false;
       if (!normalizedQuery) return true;
-      return [r.childName, r.eventName, r.category, r.bibNumber, r.guardianName, r.guardianEmail, r.payment.provider, r.payment.providerPaymentId, r.payment.providerOrderId]
+      return [r.childName, r.eventName, r.category, r.registrationOptionLabel ?? "", r.bibNumber, r.guardianName, r.guardianEmail, r.payment.provider, r.payment.providerPaymentId, r.payment.providerOrderId]
         .some(v => v.toLowerCase().includes(normalizedQuery));
     });
     if (paymentSort === "newest") return list;
